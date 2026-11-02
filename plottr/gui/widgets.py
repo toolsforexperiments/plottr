@@ -6,7 +6,7 @@ Common GUI widgets that are re-used across plottr.
 from collections.abc import Sequence
 from typing import Any, TypeVar
 
-from plottr import PYSIDE6, Flowchart, QtGui, QtWidgets, Signal, Slot
+from plottr import Flowchart, QtGui, QtWidgets, Signal, Slot
 from plottr.node import Node, linearFlowchart
 from plottr.node.node import emitGuiUpdate, updateGuiQuietly
 
@@ -249,7 +249,7 @@ class SnapshotWidget(QtWidgets.QTreeWidget):
 def setHExpanding(w: QtWidgets.QWidget) -> None:
     """Set the size policy of a widget such that is expands horizontally."""
     p = w.sizePolicy()
-    p.setHorizontalPolicy(QtWidgets.QSizePolicy.MinimumExpanding)
+    p.setHorizontalPolicy(QtWidgets.QSizePolicy.Policy.MinimumExpanding)
     p.setHorizontalStretch(1)
     w.setSizePolicy(p)
 
@@ -257,7 +257,7 @@ def setHExpanding(w: QtWidgets.QWidget) -> None:
 def setVExpanding(w: QtWidgets.QWidget) -> None:
     """Set the size policy of a widget such that is expands vertically."""
     p = w.sizePolicy()
-    p.setVerticalPolicy(QtWidgets.QSizePolicy.MinimumExpanding)
+    p.setVerticalPolicy(QtWidgets.QSizePolicy.Policy.MinimumExpanding)
     p.setVerticalStretch(1)
     w.setSizePolicy(p)
 
@@ -460,10 +460,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
         self.node: Node | None = None
         self.dimensionType = dimensionType
 
-        if PYSIDE6:
-            self.setSelectionMode(self.SelectionMode.MultiSelection)
-        else:
-            self.setSelectionMode(self.MultiSelection)
+        self.setSelectionMode(self.SelectionMode.MultiSelection)
         self.itemSelectionChanged.connect(self.emitSelection)
 
     def setDimensions(self, dimensions: list[str]) -> None:
