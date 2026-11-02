@@ -4,39 +4,82 @@ import os
 import signal
 import sys
 from importlib.abc import Loader
-from importlib.util import module_from_spec, spec_from_file_location
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
 from typing import TYPE_CHECKING, Any
 
-# Logic here: for mypy to work, we need to import the Qt modules to have the correct types/stubs.
-# For type checking we use PySide6, at runtime we use qtpy for backend abstraction.
-PYSIDE6 = False
-PYQT6 = False
-if TYPE_CHECKING:
+_QT_BINDINGS = {"pyside6": "PySide6", "pyqt6": "PyQt6"}
+# The order in which pyqtgraph and matplotlib look for an already imported
+# binding.
+_IMPORTED_BINDING_ORDER = ("PyQt6", "PySide6")
+
+
+def _select_qt_binding() -> str:
+    """Pick the Qt binding plottr uses at runtime: PySide6 or PyQt6.
+
+    plottr installs neither by default (use the ``pyside6`` or ``pyqt6``
+    extra). plottr, pyqtgraph and matplotlib must all use the same binding,
+    so it is chosen as follows:
+
+    1. if pyqtgraph is already imported, the binding it uses (an error if
+       that is a Qt5 binding);
+    2. otherwise a binding that is already imported, so that plottr's
+       widgets live in the same Qt as the host application's. If both are
+       imported, PyQt6 is preferred, as pyqtgraph and matplotlib do;
+    3. otherwise the one named by the ``QT_API`` environment variable
+       (``pyside6`` or ``pyqt6``);
+    4. otherwise the first one installed, in the order PySide6, PyQt6.
+
+    An imported Qt5 binding is otherwise ignored: pyqtgraph and matplotlib
+    prefer the Qt6 binding plottr imports before them.
+    """
+    pyqtgraph_qt = sys.modules.get("pyqtgraph.Qt")
+    if pyqtgraph_qt is not None:
+        pyqtgraph_binding = getattr(pyqtgraph_qt, "QT_LIB", None)
+        if (isinstance(pyqtgraph_binding, str)
+                and pyqtgraph_binding in _QT_BINDINGS.values()):
+            return pyqtgraph_binding
+        raise ImportError(
+            f"plottr requires Qt6 (PySide6 or PyQt6), but pyqtgraph was "
+            f"already imported with {pyqtgraph_binding}. Import plottr before "
+            f"pyqtgraph, or make sure pyqtgraph uses PySide6 or PyQt6 (it "
+            f"follows an already imported binding, or PYQTGRAPH_QT_LIB)."
+        )
+    for binding in _IMPORTED_BINDING_ORDER:
+        if f"{binding}.QtCore" in sys.modules:
+            return binding
+    requested = os.environ.get("QT_API", "").lower()
+    if requested in _QT_BINDINGS:
+        return _QT_BINDINGS[requested]
+    for binding in _QT_BINDINGS.values():
+        if find_spec(binding) is not None:
+            return binding
+    raise ImportError(
+        "plottr requires a Qt binding, PySide6 or PyQt6, but neither is "
+        "installed. Install one with `pip install plottr[pyside6]` or "
+        "`pip install plottr[pyqt6]`."
+    )
+
+
+# mypy always takes the PySide6 branch: plottr is type-checked against
+# PySide6 only, and code must stick to the API both bindings share
+# (e.g. fully qualified enums). The PyQt6 branch is covered by CI tests.
+if TYPE_CHECKING or _select_qt_binding() == "PySide6":
     from PySide6 import QtCore, QtGui, QtWidgets
     Signal = QtCore.Signal
     Slot = QtCore.Slot
     SignalInstance = QtCore.SignalInstance
-    # In Qt6, QAction and QActionGroup moved from QtWidgets to QtGui
-    QAction = QtGui.QAction
-    QActionGroup = QtGui.QActionGroup
-    API_NAME = 'PySide6'
+    API_NAME = "PySide6"
 else:
-    import qtpy
-    from qtpy import QtCore, QtGui, QtWidgets
+    from PyQt6 import QtCore, QtGui, QtWidgets
+    Signal = QtCore.pyqtSignal
+    Slot = QtCore.pyqtSlot
+    SignalInstance = QtCore.pyqtBoundSignal
+    API_NAME = "PyQt6"
 
-    Signal = QtCore.Signal
-    Slot = QtCore.Slot
-    SignalInstance = QtCore.SignalInstance
-    API_NAME = qtpy.API_NAME
-    PYSIDE6 = qtpy.PYSIDE6
-    PYQT6 = qtpy.PYQT6
-    # In Qt6, QAction and QActionGroup moved from QtWidgets to QtGui
-    if PYSIDE6 or PYQT6:
-        QAction = QtGui.QAction
-        QActionGroup = QtGui.QActionGroup
-    else:
-        QAction = QtWidgets.QAction
-        QActionGroup = QtWidgets.QActionGroup
+QAction = QtGui.QAction
+QActionGroup = QtGui.QActionGroup
+PYSIDE6 = API_NAME == "PySide6"
+PYQT6 = API_NAME == "PyQt6"
 
 from pyqtgraph.flowchart import Flowchart as pgFlowchart
 from pyqtgraph.flowchart import Node as pgNode
