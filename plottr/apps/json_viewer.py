@@ -5,7 +5,6 @@ Script obtained from: https://doc-snapshots.qt.io/qtforpython-dev/examples/examp
 from pathlib import Path
 from typing import Any, Optional
 
-from .. import API_NAME as __binding__
 from .. import QtCore, QtWidgets
 
 QAbstractItemModel = QtCore.QAbstractItemModel
@@ -185,12 +184,7 @@ class JsonModel(QAbstractItemModel):
         if role == Qt.ItemDataRole.EditRole and index.column() == 1:
             item = index.internalPointer()
             item.value = str(value)
-
-            if __binding__ in ("PySide", "PyQt5"):
-                self.dataChanged.emit(index, index)
-            else:
-                self.dataChanged.emit(index, index, [Qt.ItemDataRole.EditRole])
-
+            self.dataChanged.emit(index, index, [Qt.ItemDataRole.EditRole])
             return True
 
         return False
