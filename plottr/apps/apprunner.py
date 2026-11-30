@@ -3,13 +3,12 @@ Script through which new Apps are opened by the :class:plottr.apps.appmanager.Ap
 All the arguments in the script are the arguments for :class:plottr.apps.appmanager.App
 """
 
-import sys
-import importlib
 import argparse
+import importlib
+import sys
 
-from plottr import qtapp, enableEventLoopGarbageCollection
+from plottr import enableEventLoopGarbageCollection, qtapp
 from plottr.apps.appmanager import App
-
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(

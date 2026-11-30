@@ -4,16 +4,18 @@ node.py
 Contains the base class for Nodes.
 """
 import traceback
-from logging import Logger
 import warnings
-
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Union, Tuple, Dict, Optional, Type, List, Callable, TypeVar, Generic
+from logging import Logger
+from typing import (
+    Any,
+    ClassVar,
+    TypeVar,
+)
 
-from .. import NodeBase
-from .. import QtGui, QtCore, Signal, Slot, QtWidgets
+from .. import NodeBase, QtCore, QtGui, QtWidgets, Signal, Slot, log
 from ..data.datadict import DataDictBase
-from .. import log
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -24,7 +26,7 @@ S = TypeVar('S')
 T = TypeVar('T')
 
 
-def updateOption(optName: Optional[str] = None) -> Callable[[Callable[[R, S], T]], Callable[[R, S], T]]:
+def updateOption(optName: str | None = None) -> Callable[[Callable[[R, S], T]], Callable[[R, S], T]]:
     """Decorator for property setters that are handy for user options.
 
     Property setters in nodes that are decorated with this will do two things:
@@ -53,7 +55,7 @@ U = TypeVar('U', bound="NodeWidget")
 V = TypeVar('V',)
 
 
-def updateGuiFromNode(func: Callable[..., V]) -> Callable[..., V]:
+def updateGuiFromNode[V](func: Callable[..., V]) -> Callable[..., V]:
     """
     Decorator for the UI to set an internal flag to during execution of
     the wrapped function. Prevents recursive updating (i.e., if
@@ -105,7 +107,7 @@ NodeWidgetType = TypeVar("NodeWidgetType", bound="NodeWidget")
 
 # TODO: should we add a list of options to the class?
 #   that would allow programmatic syncing from node to widget, for instance.
-class Node(NodeBase, Generic[NodeWidgetType]):
+class Node[NodeWidgetType: "NodeWidget"](NodeBase):
     """Base class of the Node we use for plotter.
 
     This class inherits from ``pyqtgraph``'s Node, and adds a few additional
@@ -116,14 +118,14 @@ class Node(NodeBase, Generic[NodeWidgetType]):
     nodeName = 'Node'
 
     #: Default terminals: one input and one output.
-    terminals = {
+    terminals: ClassVar[dict[str, dict[str, str]]] = {
         'dataIn': {'io': 'in'},
         'dataOut': {'io': 'out'},
     }
 
     #: UI node widget class. If not None, and ``useUi`` is ``True``, an
     #: instance of the widget is created, and signal/slots are connected.
-    uiClass: Optional[Type[NodeWidgetType]] = None
+    uiClass: type[NodeWidgetType] | None = None
 
     #: Whether or not to automatically set up a UI widget.
     useUi = True
@@ -171,14 +173,14 @@ class Node(NodeBase, Generic[NodeWidgetType]):
         super().__init__(name, terminals=self.__class__.terminals)
 
         self.signalUpdate = True
-        self.dataAxes: Optional[List[str]] = None
-        self.dataDependents: Optional[List[str]] = None
-        self.dataType: Optional[Type[DataDictBase]] = None
-        self.dataShapes: Optional[Dict[str, Tuple[int, ...]]] = None
-        self.dataStructure: Optional[DataDictBase] = None
+        self.dataAxes: list[str] | None = None
+        self.dataDependents: list[str] | None = None
+        self.dataType: type[DataDictBase] | None = None
+        self.dataShapes: dict[str, tuple[int, ...]] | None = None
+        self.dataStructure: DataDictBase | None = None
 
         if self.useUi and self.__class__.uiClass is not None:
-            self.ui: Optional["NodeWidgetType"] = self.__class__.uiClass(node=self)
+            self.ui: NodeWidgetType | None = self.__class__.uiClass(node=self)
             self.setupUi()
         else:
             self.ui = None
@@ -200,12 +202,12 @@ class Node(NodeBase, Generic[NodeWidgetType]):
         self.ui.allOptionsToNode.connect(self.setOptions)
         self.optionChangeNotification.connect(self.ui.setOptionsFromNode)
 
-    def ctrlWidget(self) -> Union[QtWidgets.QWidget, None]:
+    def ctrlWidget(self) -> QtWidgets.QWidget | None:
         """Returns the node widget, if it exists.
         """
         return self.ui
 
-    def setOption(self, nameAndVal: Tuple[str, Any]) -> None:
+    def setOption(self, nameAndVal: tuple[str, Any]) -> None:
         """Set an option.
 
         name is the name of the property, not the string used for referencing
@@ -216,7 +218,7 @@ class Node(NodeBase, Generic[NodeWidgetType]):
         name, val = nameAndVal
         setattr(self, name, val)
 
-    def setOptions(self, opts: Dict[str, Any]) -> None:
+    def setOptions(self, opts: dict[str, Any]) -> None:
         """Set multiple options.
 
         :param opts: a dictionary of property name : value pairs.
@@ -260,13 +262,13 @@ class Node(NodeBase, Generic[NodeWidgetType]):
 
     # TODO: should think about nodes with multiple inputs -- how would this look then?
     # FIXME: return should only be Optional[Dict[str, DataDictBase]]
-    def process(self, dataIn: Optional[DataDictBase]=None) -> Optional[Dict[str, Optional[DataDictBase]]]:
+    def process(self, dataIn: DataDictBase | None=None) -> dict[str, DataDictBase | None] | None:
         self.node_logger.debug(f"Processing data with node: {self.nodeName}")
         if dataIn is None:
             return None
 
         if not isinstance(dataIn, DataDictBase):
-            raise ValueError('Unsupported data format provided.')
+            raise ValueError('Unsupported data format provided.')  # noqa: TRY004 -- Preserve the public exception type.
 
         _axesChanged = False
         _fieldsChanged = False
@@ -339,11 +341,11 @@ class Node(NodeBase, Generic[NodeWidgetType]):
             self.node_logger.debug("Option validation not passed")
             return None
 
-        return dict(dataOut=dataIn)
+        return {'dataOut': dataIn}
 
 EmbedWidgetType = TypeVar("EmbedWidgetType", bound=QtWidgets.QWidget)
 
-class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
+class NodeWidget[EmbedWidgetType: QtWidgets.QWidget](QtWidgets.QWidget):
     """
     Base class for Node control widgets.
 
@@ -353,7 +355,7 @@ class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
     """
 
     #: icon for this node
-    icon: Optional[QtGui.QIcon] = None
+    icon: QtGui.QIcon | None = None
 
     #: preferred location of the widget when used as dock widget
     preferredDockWidgetArea = QtCore.Qt.LeftDockWidgetArea
@@ -365,18 +367,18 @@ class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
     #: signal (args: (object)) all options to the node.
     allOptionsToNode = Signal(object)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
-                 embedWidgetClass: Optional[Type[EmbedWidgetType]] = None,
-                 node: Optional[Node] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
+                 embedWidgetClass: type[EmbedWidgetType] | None = None,
+                 node: Node | None = None):
         super().__init__(parent)
 
-        self.optGetters: Dict[str, Callable[[], Any]] = {}
-        self.optSetters: Dict[str, Callable[[Any], None]] = {}
+        self.optGetters: dict[str, Callable[[], Any]] = {}
+        self.optSetters: dict[str, Callable[[Any], None]] = {}
         self.node = node
 
         self._emitGuiChange = True
 
-        self.widget: Optional[EmbedWidgetType] = None
+        self.widget: EmbedWidgetType | None = None
 
         if embedWidgetClass is not None:
             layout = QtWidgets.QVBoxLayout()
@@ -385,7 +387,7 @@ class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
             layout.addWidget(self.widget)
             self.setLayout(layout)
 
-    def getAllOptions(self) -> Dict[str, Any]:
+    def getAllOptions(self) -> dict[str, Any]:
         """Return all options as a dictionary"""
         ret = {}
         for n, f in self.optGetters.items():
@@ -406,13 +408,13 @@ class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
         self.optSetters[opt](value)
 
     @Slot(dict)
-    def setOptionsFromNode(self, opts: Dict[str, Any]) -> None:
+    def setOptionsFromNode(self, opts: dict[str, Any]) -> None:
         """Set all options without triggering updates back to the node."""
         for opt, val in opts.items():
             self.setOptionFromNode(opt, val)
 
     @emitGuiUpdate('optionToNode')
-    def signalOption(self, name: str) -> Tuple[str, Any]:
+    def signalOption(self, name: str) -> tuple[str, Any]:
         """Returns name and value of an option.
 
         Value is determined from the optGetters.
@@ -423,7 +425,7 @@ class NodeWidget(QtWidgets.QWidget, Generic[EmbedWidgetType]):
         return name, self.optGetters[name]()
 
     @emitGuiUpdate('allOptionsToNode')
-    def signalAllOptions(self) -> Dict[str, Any]:
+    def signalAllOptions(self) -> dict[str, Any]:
         """Return all options as a dictionary
 
         Decorated with ``@emitGuiUpdate('optionToNode')``.

@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
-
+# Generated filename is part of the UI's public import path.
+# ruff: noqa: N999
 # Form implementation generated from reading ui file 'monitr.ui'
 #
 # Created by: PyQt5 UI code generator 5.9.2
@@ -8,7 +8,8 @@
 
 from plottr import QtCore, QtWidgets
 
-class Ui_MainWindow(object):
+
+class Ui_MainWindow:
     def setupUi(self, MainWindow: QtWidgets.QMainWindow) -> None:
         MainWindow.setObjectName("MainWindow")
         MainWindow.resize(935, 569)

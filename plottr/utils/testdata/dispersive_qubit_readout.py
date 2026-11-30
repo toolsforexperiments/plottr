@@ -20,16 +20,15 @@ Readout settings can be changed through module-level variables:
 
 """
 
-from typing import Union
-import numpy as np
 
+import numpy as np
 
 angle = np.pi/2
 amp = 2.
 noise = 0.5
 
 
-def gs_probability(theta: Union[np.ndarray, float]) -> Union[np.ndarray, float]:
+def gs_probability(theta: np.ndarray | float) -> np.ndarray | float:
     """Compute ground state probability for given rotation angle."""
     return np.cos(theta/2.)**2.
 

@@ -1,14 +1,13 @@
 import pytest
-from packaging import version
 import qcodes as qc
 from numpy.testing import assert_array_equal
+from packaging import version
 
-
-from plottr.node.tools import linearFlowchart
 from plottr.data.qcodes_dataset import QCodesDSLoader
 from plottr.node.data_selector import DataSelector
 from plottr.node.grid import DataGridder, GridOption
 from plottr.node.scaleunits import ScaleUnits
+from plottr.node.tools import linearFlowchart
 
 
 @pytest.mark.skipif(version.parse(qc.__version__)

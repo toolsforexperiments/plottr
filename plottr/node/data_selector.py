@@ -3,15 +3,16 @@ data_selector.py
 
 A node and widget for subselecting from a dataset.
 """
-from typing import List, Tuple, Dict, Any, Sequence, Optional
+from collections.abc import Sequence
+from typing import Any
 
-
-from .node import Node, NodeWidget, updateOption
-from ..data.datadict import DataDictBase, DataDict
-from ..gui.data_display import DataSelectionWidget
 from plottr.icons import get_dataColumnsIcon
+
 from .. import QtWidgets
+from ..data.datadict import DataDict, DataDictBase
+from ..gui.data_display import DataSelectionWidget
 from ..utils import num
+from .node import Node, NodeWidget, updateOption
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -22,7 +23,7 @@ class DataDisplayWidget(NodeWidget):
     Simple Tree widget to show data and their dependencies in the node data.
     """
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         self.icon = get_dataColumnsIcon()
         super().__init__(embedWidgetClass=DataSelectionWidget)
         assert self.widget is not None
@@ -90,24 +91,24 @@ class DataDisplayWidget(NodeWidget):
         self.widget.setSelectedData(vals)
         self._updateOptions(vals)
 
-    def getSelected(self) -> List[str]:
+    def getSelected(self) -> list[str]:
         assert self.widget is not None
         return self.widget.getSelectedData()
 
     def setData(self, structure: DataDictBase,
-                shapes: Dict[str, Tuple[int, ...]], _: Any) -> None:
+                shapes: dict[str, tuple[int, ...]], _: Any) -> None:
         assert self.widget is not None
         self.widget.setData(structure, shapes)
         self._updateDimButtons()
 
-    def setShape(self, shapes: Dict[str, Tuple[int, ...]]) -> None:
+    def setShape(self, shapes: dict[str, tuple[int, ...]]) -> None:
         assert self.widget is not None
         self.widget.setShape(shapes)
 
     def _updateOptions(self, selected: Sequence[str]) -> None:
         assert self.widget is not None
         ds = self.widget._dataStructure
-        for n, w in self.widget.dataItems.items():
+        for n in self.widget.dataItems:
             if selected != [] and ds[n]['axes'] != ds[selected[0]]['axes']:
                 self.widget.setItemEnabled(n, False)
             else:
@@ -143,12 +144,12 @@ class DataSelector(Node):
     # Properties
 
     @property
-    def selectedData(self) -> List[str]:
+    def selectedData(self) -> list[str]:
         return self._selectedData
 
     @selectedData.setter
     @updateOption('selectedData')
-    def selectedData(self, val: List[str]) -> None:
+    def selectedData(self, val: list[str]) -> None:
         if isinstance(val, str):
             val = [val]
         self._selectedData = val
@@ -184,7 +185,7 @@ class DataSelector(Node):
                     return False
         return True
 
-    def _reduceData(self, data: Optional[DataDictBase]) -> Optional[DataDictBase]:
+    def _reduceData(self, data: DataDictBase | None) -> DataDictBase | None:
         if data is None:
             return None
         if isinstance(self.selectedData, str):
@@ -207,7 +208,7 @@ class DataSelector(Node):
 
         return ret
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Any]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, Any] | None:
         data = super().process(dataIn=dataIn)
         if data is None:
             return None
@@ -226,7 +227,7 @@ class DataSelector(Node):
             if not data.validate():
                 return None
 
-        return dict(dataOut=data)
+        return {'dataOut': data}
 
     # Methods for GUI interaction
 

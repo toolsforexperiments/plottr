@@ -1,44 +1,42 @@
-import sys
-import pkgutil
-from importlib import import_module
-from typing import Dict, Optional, Type, Tuple, Any, List, Union
 import inspect
-from dataclasses import dataclass
+import logging
 import numbers
+import pkgutil
+import sys
+from dataclasses import dataclass
+from importlib import import_module
 from types import ModuleType
+from typing import Any
 
-from lmfit import Parameter as lmParameter, Parameters as lmParameters
+from lmfit import Parameter as lmParameter
+from lmfit import Parameters as lmParameters
 
-from plottr import QtCore, Slot, Signal, QtWidgets
+from plottr import QtCore, QtWidgets, Signal, Slot
 from plottr.analyzer import fitters
 from plottr.analyzer.fitters.fitter_base import Fit, FitResult
 
 from ..data.datadict import DataDictBase
-from .node import Node, NodeWidget, updateOption, updateGuiFromNode
+from .node import Node, NodeWidget, updateGuiFromNode, updateOption
 
 __author__ = 'Chao Zhou'
 __license__ = 'MIT'
 
+LOGGER = logging.getLogger(__name__)
 
-def reload_module_get_model(module: ModuleType) -> Tuple[ModuleType, Dict[str, type]]:
+
+def reload_module_get_model(module: ModuleType) -> tuple[ModuleType, dict[str, type]]:
     '''Gather the model classes in the the fitting module file
     :return : a dictionary that contains all the model classed in the module
     '''
-    def is_Fit_subclass(cls: Type[Fit]) -> bool:
+    def is_Fit_subclass(cls: type[Fit]) -> bool:
         """ check if a class is the subclass of analyzer.fitters.fitter_base.Fit
         """
         try:
-            if issubclass(cls, Fit) and (cls is not Fit):
-                return True
-            else:
-                return False
+            return bool(issubclass(cls, Fit) and cls is not Fit)
         except TypeError:
             return False
     # reload the module (this will clear the class cache)
-    try:
-        del sys.modules[module.__name__]
-    except:
-        pass
+    sys.modules.pop(module.__name__, None)
     module = import_module(module.__name__)
 
     model_classes = inspect.getmembers(module, is_Fit_subclass)
@@ -47,17 +45,14 @@ def reload_module_get_model(module: ModuleType) -> Tuple[ModuleType, Dict[str, t
         model_dict[mc[0]] = mc[1]
     return module, model_dict
 
-def get_modules_in_pkg(pkg: ModuleType) -> Dict[str, ModuleType]:
+def get_modules_in_pkg(pkg: ModuleType) -> dict[str, ModuleType]:
     '''Gather the fitting modules in a package
     '''
     modules = {}
     for importer, modname, ispkg in pkgutil.iter_modules(pkg.__path__):
         if modname != "fitter_base":
             module_ = import_module('.'+modname, pkg.__name__)
-            try:
-                del sys.modules[module_.__name__]
-            except:
-                pass
+            sys.modules.pop(module_.__name__, None)
             module_ = import_module('.'+modname, pkg.__name__)
             modules[modname] = module_
     return modules
@@ -78,7 +73,7 @@ DEBUG = 1
 
 @dataclass
 class FittingOptions:
-    model: Type[Fit]
+    model: type[Fit]
     parameters: lmParameters
     dry_run: bool = False
 
@@ -87,13 +82,13 @@ class FittingGui(NodeWidget):
     """ Gui for controlling the fitting function and the initial guess of
     fitting parameters.
     """
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None, node: Optional[Node] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None, node: Node | None = None):
 
         super().__init__(parent)
-        self.input_options: Optional[FittingOptions] = None # fitting option in dataIn
+        self.input_options: FittingOptions | None = None # fitting option in dataIn
         self.live_update = False
         self.dry_run = False
-        self.param_signals: List[Any] = []  # Signal instances
+        self.param_signals: list[Any] = []  # Signal instances
         self.fitting_modules = INITIAL_MODULES
         self.my_layout = QtWidgets.QGridLayout()
         self.setLayout(self.my_layout)
@@ -245,7 +240,7 @@ class FittingGui(NodeWidget):
         self.updateParamTable(model_cls)
         self.model_doc_box.setText(model_cls.model.__doc__)
 
-    def updateParamTable(self, model_cls: Type[Fit]) -> None:
+    def updateParamTable(self, model_cls: type[Fit]) -> None:
         """ Update the parameter table based on the current model selection.
         :param model_cls: the current selected fitting model class
         """
@@ -378,7 +373,7 @@ class FittingGui(NodeWidget):
                 except TypeError:
                     pass
 
-    def getCurrentModel(self) -> Optional[Type[Fit]]:
+    def getCurrentModel(self) -> type[Fit] | None:
         """
         get the current model selected
         """
@@ -390,7 +385,7 @@ class FittingGui(NodeWidget):
         return model
 
 
-    def fittingOptionGetter(self) -> Optional[FittingOptions]:
+    def fittingOptionGetter(self) -> FittingOptions | None:
         """ get all the fitting options and put them into a dictionary
         """
         if DEBUG:
@@ -425,7 +420,7 @@ class FittingGui(NodeWidget):
             print("GUI...: ", 'getter in gui got', fitting_options)
         return fitting_options
 
-    def fittingOptionSetter(self, fitting_options: Optional[FittingOptions]) -> None:
+    def fittingOptionSetter(self, fitting_options: FittingOptions | None) -> None:
         """ Set all the fitting options
         """
         if DEBUG:
@@ -516,7 +511,7 @@ class OptionSpinbox(QtWidgets.QDoubleSpinBox):
     """
 
     # TODO: Support easier input for large numbers
-    def __init__(self, default_value: float = 1.0, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, default_value: float = 1.0, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
         self.setRange(-1 * MAX_FLOAT, MAX_FLOAT)
         self.setValue(default_value)
@@ -524,7 +519,8 @@ class OptionSpinbox(QtWidgets.QDoubleSpinBox):
     def setMaximum(self, maximum: str) -> None:  # type: ignore[override]
         try:
             value = eval(maximum)
-        except:
+        except Exception:
+            LOGGER.debug("Could not parse the fitting upper bound", exc_info=True)
             value = MAX_FLOAT
         if isinstance(value, float):
             super().setMaximum(value)
@@ -534,7 +530,8 @@ class OptionSpinbox(QtWidgets.QDoubleSpinBox):
     def setMinimum(self, minimum: str) -> None:  # type: ignore[override]
         try:
             value = eval(minimum)
-        except:
+        except Exception:
+            LOGGER.debug("Could not parse the fitting lower bound", exc_info=True)
             value = -1 * MAX_FLOAT
         if isinstance(value, float):
             super().setMinimum(value)
@@ -550,22 +547,23 @@ class NumberInput(QtWidgets.QLineEdit):
     """
     newTextEntered = Signal(str)
 
-    def __init__(self, default_value: Union[numbers.Number, None], parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, default_value: numbers.Number | None, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
         self.setValue(default_value)
         self.editingFinished.connect(self.emitNewText)
 
-    def value(self) -> Optional[numbers.Number]:
+    def value(self) -> numbers.Number | None:
         try:
             value = eval(self.text())
-        except:
+        except Exception:
+            LOGGER.debug("Could not parse the fitting input", exc_info=True)
             return None
         if isinstance(value, numbers.Number):
             return value
         else:
             return None
 
-    def setValue(self, value: Union[numbers.Number, None]) -> None:
+    def setValue(self, value: numbers.Number | None) -> None:
         self.setText(str(value))
 
     def emitNewText(self) -> None:
@@ -581,29 +579,29 @@ class FittingNode(Node):
 
     def __init__(self, name: str):
         super().__init__(name)
-        self._fitting_options: Optional[FittingOptions] = None
+        self._fitting_options: FittingOptions | None = None
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Optional[DataDictBase]]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, DataDictBase | None] | None:
         return self.fitting_process(dataIn)
 
     @property
-    def fitting_options(self) -> Optional[FittingOptions]:
+    def fitting_options(self) -> FittingOptions | None:
         return self._fitting_options
 
     @fitting_options.setter
     @updateOption('fitting_options')
-    def fitting_options(self, opt: Optional[FittingOptions]) -> None:
+    def fitting_options(self, opt: FittingOptions | None) -> None:
         if isinstance(opt, FittingOptions) or opt is None:
             self._fitting_options = opt
         else:
             raise TypeError('Wrong fitting options')
 
-    def fitting_process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Optional[DataDictBase]]]:
+    def fitting_process(self, dataIn: DataDictBase | None = None) -> dict[str, DataDictBase | None] | None:
         if dataIn is None:
             return None
 
         if len(dataIn.axes()) > 1 or len(dataIn.dependents()) > 1:
-            return dict(dataOut=dataIn)
+            return {'dataOut': dataIn}
 
         dataIn_opt = dataIn.get('__fitting_options__')
         dataOut = dataIn.copy()
@@ -613,7 +611,7 @@ class FittingNode(Node):
             if dataIn_opt is not None:
                 self._fitting_options = dataIn_opt
             else:
-                return dict(dataOut=dataOut)
+                return {'dataOut': dataOut}
 
         if dataIn_opt is not None:
             if DEBUG:
@@ -642,16 +640,16 @@ class FittingNode(Node):
             # show dry run result
             fit_result = fit.run(dry=True)
             result_y = fit_result.eval(coordinates=x)
-            dataOut['guess'] = dict(values=result_y, axes=[axname, ])
+            dataOut['guess'] = {'values': result_y, 'axes': [axname, ]}
         else:
             fit_result = fit.run(params=self.fitting_options.parameters)
             assert isinstance(fit_result, FitResult)
             lm_result = fit_result.lmfit_result
             if lm_result.success:
-                dataOut['fit'] = dict(values=lm_result.best_fit, axes=[axname,])
+                dataOut['fit'] = {'values': lm_result.best_fit, 'axes': [axname,]}
                 dataOut.add_meta('info', lm_result.fit_report())
 
-        return dict(dataOut=dataOut)
+        return {'dataOut': dataOut}
 
     def setupUi(self) -> None:
         super().setupUi()

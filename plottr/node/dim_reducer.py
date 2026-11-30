@@ -2,15 +2,17 @@
 
 nodes and widgets for reducing data dimensionality.
 """
-from typing import Dict, Any, Tuple, Type, Optional, List, Union, cast, Callable, TypedDict
+from collections.abc import Callable
 from enum import Enum, unique
+from typing import Any, TypedDict, cast
 
 import numpy as np
 
-from .node import Node, updateOption, NodeWidget
-from ..data.datadict import MeshgridDataDict, DataDict, DataDictBase
-from .. import QtCore, QtWidgets, Signal, Slot
 from plottr.icons import get_xySelectIcon
+
+from .. import QtCore, QtWidgets, Signal, Slot
+from ..data.datadict import DataDict, DataDictBase, MeshgridDataDict
+from .node import Node, NodeWidget, updateOption
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -55,18 +57,18 @@ class ReductionMethod(Enum):
 
 
 #: mapping from reduction method Enum to functions
-reductionFunc: Dict[ReductionMethod, Callable[..., Any]] = {
+reductionFunc: dict[ReductionMethod, Callable[..., Any]] = {
     ReductionMethod.elementSelection: selectAxisElement,
     ReductionMethod.average: np.mean,
 }
 
 
-ReductionType = Tuple[ReductionMethod, List[Any], Dict[str, int]]
+ReductionType = tuple[ReductionMethod, list[Any], dict[str, int]]
 RoleOptionsDict = dict
 
 
 class RoleDict(TypedDict):
-    role: Optional[str]
+    role: str | None
     options: RoleOptionsDict
 
 
@@ -80,16 +82,16 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
 
     rolesChanged = Signal(object)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.setColumnCount(4)
         self.setHeaderLabels(['Dimension', 'Role', 'Options', 'Info'])
 
-        self._dataStructure: Optional[DataDictBase] = None
-        self._dataShapes: Optional[Dict[str, Dict[int, int]]] = None
-        self._dataType: Optional[Type[DataDictBase]] = None
-        self._currentRoles: Dict[str, RoleDict] = {}
+        self._dataStructure: DataDictBase | None = None
+        self._dataShapes: dict[str, dict[int, int]] | None = None
+        self._dataType: type[DataDictBase] | None = None
+        self._currentRoles: dict[str, RoleDict] = {}
 
         #: This is a flag to control whether we need to emit signals when
         #: a role has changed. broadly speaking, this is only desired when
@@ -97,8 +99,8 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
         #: it might lead to undesired recursion.
         self.emitRoleChangeSignal = True
 
-        self.choices: Dict[str, dict] = {}
-        self.availableChoices: Dict[Type[DataDictBase], List[str]] = {
+        self.choices: dict[str, dict] = {}
+        self.availableChoices: dict[type[DataDictBase], list[str]] = {
             DataDictBase: ['None', ],
             DataDict: [],
             MeshgridDataDict: [],
@@ -110,7 +112,7 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
         """
         super().clear()
 
-        for n, opts in self.choices.items():
+        for opts in self.choices.values():
             opts['roleSelectionWidget'].deleteLater()
             del opts['roleSelectionWidget']
 
@@ -130,7 +132,7 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
             self.resizeColumnToContents(i)
 
     def setData(self, structure: DataDictBase,
-                shapes: Dict[str, Dict[int, int]], dtype: Type[DataDictBase]) -> None:
+                shapes: dict[str, dict[int, int]], dtype: type[DataDictBase]) -> None:
         """
         set data: add all dimensions to the list, and populate choices.
 
@@ -203,7 +205,7 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
             self.rolesChanged.emit(self.getRoles())
             self.emitRoleChangeSignal = True
 
-    def setRole(self, dim: str, role: Optional[str] = None) -> None:
+    def setRole(self, dim: str, role: str | None = None) -> None:
         """
         Set the role for a dimension, including options.
 
@@ -229,23 +231,23 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
                 options={},
             )
 
-    def getRole(self, name: str) -> Tuple[str, RoleOptionsDict]:
+    def getRole(self, name: str) -> tuple[str, RoleOptionsDict]:
         """
         Get the current role and its options for a dimension.
         :param name: 
         :return: 
         """
         role = self.choices[name]['roleSelectionWidget'].currentText()
-        opts: Dict = {}
+        opts: dict = {}
         return role, opts
 
-    def getRoles(self) -> Dict[str, RoleDict]:
+    def getRoles(self) -> dict[str, RoleDict]:
         """
         Get all roles as set in the UI.
         :return: Dictionary with information on all current roles/options.
         """
         ret = {}
-        for name, val in self.choices.items():
+        for name in self.choices:
             role, opts = self.getRole(name)
             ret[name] = RoleDict(
                 role=role,
@@ -262,17 +264,17 @@ class DimensionAssignmentWidget(QtWidgets.QTreeWidget):
             pass
 
     @Slot(dict)
-    def setDimInfos(self, infos: Dict[str, str]) -> None:
+    def setDimInfos(self, infos: dict[str, str]) -> None:
         for ax, info in infos.items():
             self.setDimInfo(ax, info)
 
     @Slot(dict)
-    def setShapes(self, shapes: Dict[str, Dict[int, int]]) -> None:
+    def setShapes(self, shapes: dict[str, dict[int, int]]) -> None:
         self._dataShapes = shapes
 
 class DimensionReductionAssignmentWidget(DimensionAssignmentWidget):
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.availableChoices[MeshgridDataDict] += [
@@ -280,7 +282,7 @@ class DimensionReductionAssignmentWidget(DimensionAssignmentWidget):
             ReductionMethod.elementSelection.value,
         ]
 
-    def getRole(self, name: str) -> Tuple[str, Dict]:
+    def getRole(self, name: str) -> tuple[str, dict]:
         role, opts = super().getRole(name)
 
         if role == ReductionMethod.elementSelection.value:
@@ -288,31 +290,32 @@ class DimensionReductionAssignmentWidget(DimensionAssignmentWidget):
 
         return role, opts
 
-    def setRole(self, dim: str, role: Optional[str] = None, **kw: Any) -> None:
+    def setRole(self, dim: str, role: str | None = None, **kw: Any) -> None:
         super().setRole(dim, role)
 
         # at this point, we've already populated the dropdown.
         # this is now for additional options
         item = self.findItems(dim, QtCore.Qt.MatchExactly, 0)[0]
 
-        if role == ReductionMethod.elementSelection.value:
+        # Only create the slider widget if it doesn't exist yet.
+        if role == ReductionMethod.elementSelection.value and (
+            self.itemWidget(item, 2) is None or
+            self.choices[dim]['optionsWidget'] is None
+        ):
+            self.setNewSlider(dim, item)
 
-            # only create the slider widget if it doesn't exist yet
-            if (self.itemWidget(item, 2) is None) or \
-                    (self.choices[dim]['optionsWidget'] is None):
-                self.setNewSlider(dim, item)
-
-    def setShapes(self, shapes: Dict[str, Dict[int, int]]) -> None:
+    def setShapes(self, shapes: dict[str, dict[int, int]]) -> None:
         oldShapes = self._dataShapes
         super().setShapes(shapes)
         for dim, values in shapes.items():
-            if dim in self.choices:
-                # Only element selection has a slider that needs to be updated.
-                if self.getRole(dim)[0] == ReductionMethod.elementSelection.value:
-                    # If this shape did not change, don't update the slider.
-                    if oldShapes is not None:
-                        if values != oldShapes[dim]:
-                            self.setNewSlider(dim, self.findItems(dim, QtCore.Qt.MatchExactly, 0)[0])
+            # Only update an existing element-selection slider when its shape changes.
+            if (
+                dim in self.choices
+                and self.getRole(dim)[0] == ReductionMethod.elementSelection.value
+                and oldShapes is not None
+                and values != oldShapes[dim]
+            ):
+                self.setNewSlider(dim, self.findItems(dim, QtCore.Qt.MatchExactly, 0)[0])
 
     def setNewSlider(self, dim: str, item: QtWidgets.QTreeWidgetItem) -> None:
         assert self._dataStructure is not None
@@ -355,7 +358,7 @@ class DimensionReductionAssignmentWidget(DimensionAssignmentWidget):
         roles = self.getRoles()
         self.rolesChanged.emit(roles)
 
-    def setElementSelectionInfo(self, dim: str, value: Optional[str] = None) -> None:
+    def setElementSelectionInfo(self, dim: str, value: str | None = None) -> None:
         # get the number of elements in this dimension
         assert self._dataStructure is not None
         assert self._dataShapes is not None
@@ -372,12 +375,12 @@ class DimensionReductionAssignmentWidget(DimensionAssignmentWidget):
 
 
 class XYSelectionWidget(DimensionReductionAssignmentWidget):
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.availableChoices[DataDictBase] += ["x-axis", "y-axis"]
 
-    def setRole(self, dim: str, role: Optional[str] = None, **kw: Any) -> None:
+    def setRole(self, dim: str, role: str | None = None, **kw: Any) -> None:
         super().setRole(dim, role, **kw)
 
         # there can only be one x and y axis element.
@@ -392,7 +395,7 @@ class XYSelectionWidget(DimensionReductionAssignmentWidget):
 
 class DimensionReducerNodeWidget(NodeWidget[DimensionReductionAssignmentWidget]):
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         super().__init__(embedWidgetClass=DimensionReductionAssignmentWidget)
         # Not clear how to type that self.widget is not None
         # iff embedWidgetClass is not None
@@ -406,10 +409,10 @@ class DimensionReducerNodeWidget(NodeWidget[DimensionReductionAssignmentWidget])
         self.widget.rolesChanged.connect(
             lambda x: self.signalOption('reductions'))
 
-    def getReductions(self) -> Dict[str, Optional[ReductionType]]:
+    def getReductions(self) -> dict[str, ReductionType | None]:
         assert self.widget is not None
         roles = self.widget.getRoles()
-        reductions: Dict[str, Optional[ReductionType]] = {}
+        reductions: dict[str, ReductionType | None] = {}
         for dimName, rolesOptions in roles.items():
             role = rolesOptions['role']
             opts = rolesOptions['options']
@@ -419,26 +422,26 @@ class DimensionReducerNodeWidget(NodeWidget[DimensionReductionAssignmentWidget])
 
         return reductions
 
-    def setReductions(self, reductions: Dict[str, Optional[ReductionType]]) -> None:
+    def setReductions(self, reductions: dict[str, ReductionType | None]) -> None:
         assert self.widget is not None
         for dimName, reduction in reductions.items():
             assert reduction is not None
-            (method, arg, kw) = reduction
+            (method, _arg, kw) = reduction
             role = method.value
             self.widget.setRole(dimName, role, **kw)
 
-        for dimName, _ in self.widget.getRoles().items():
-            if dimName not in reductions.keys():
+        for dimName in self.widget.getRoles():
+            if dimName not in reductions:
                 self.widget.setRole(dimName, 'None')
 
     def setData(self,
                 structure: DataDictBase,
-                shapes: Dict[str, Dict[int, int]],
-                dtype: Type[DataDictBase]) -> None:
+                shapes: dict[str, dict[int, int]],
+                dtype: type[DataDictBase]) -> None:
         assert self.widget is not None
         self.widget.setData(structure, shapes, dtype)
 
-    def setShapes(self, shapes: Dict[str, Dict[int, int]]) -> None:
+    def setShapes(self, shapes: dict[str, dict[int, int]]) -> None:
         assert self.widget is not None
         self.widget.setShapes(shapes)
 
@@ -476,7 +479,7 @@ class DimensionReducer(Node):
     """
 
     nodeName = 'DimensionReducer'
-    uiClass: Type["NodeWidget"] = DimensionReducerNodeWidget
+    uiClass: type["NodeWidget"] = DimensionReducerNodeWidget
 
     #: A signal that emits (structure, shapes, type) when data structure has
     #: changed.
@@ -486,9 +489,9 @@ class DimensionReducer(Node):
     dataShapesChanged = Signal(dict)
 
     def __init__(self,  name: str):
-        self._reductions: Dict[str, Optional[ReductionType]] = {}
-        self._reductionValues: Dict[str, float] = {}
-        self._targetNames: Optional[List[str]] = None
+        self._reductions: dict[str, ReductionType | None] = {}
+        self._reductionValues: dict[str, float] = {}
+        self._targetNames: list[str] | None = None
         self._dataStructure = None
 
         super().__init__(name)
@@ -496,37 +499,37 @@ class DimensionReducer(Node):
     # Properties
 
     @property
-    def reductions(self) -> Dict[str, Optional[ReductionType]]:
+    def reductions(self) -> dict[str, ReductionType | None]:
         return self._reductions
 
     @reductions.setter
     @updateOption('reductions')
-    def reductions(self, val: Dict[str, Optional[ReductionType]]) -> None:
+    def reductions(self, val: dict[str, ReductionType | None]) -> None:
         self._reductions = val
 
     @property
-    def targetNames(self) -> Optional[List[str]]:
+    def targetNames(self) -> list[str] | None:
         return self._targetNames
 
     @targetNames.setter
     @updateOption()
-    def targetNames(self, val: Optional[List[str]]) -> None:
+    def targetNames(self, val: list[str] | None) -> None:
         self._targetNames = val
 
     @property
-    def reductionValues(self) -> Dict[str, float]:
+    def reductionValues(self) -> dict[str, float]:
         return self._reductionValues
 
     @reductionValues.setter
     @updateOption('reductionValues')
-    def reductionValues(self, val: Dict[str, float]) -> None:
+    def reductionValues(self, val: dict[str, float]) -> None:
         self._reductionValues = val
 
     # Data processing
 
-    def _applyDimReductions(self, data: DataDictBase) -> Optional[DataDictBase]:
+    def _applyDimReductions(self, data: DataDictBase) -> DataDictBase | None:
         """Apply the reductions"""
-        reductionValues: Dict[str, float] = {}  # Holds the temporary reduction values before saving them.
+        reductionValues: dict[str, float] = {}  # Holds the temporary reduction values before saving them.
 
         if self._targetNames is not None:
             dnames = self._targetNames
@@ -534,13 +537,13 @@ class DimensionReducer(Node):
             dnames = data.dependents()
 
         if not isinstance(data, MeshgridDataDict):
-            self.node_logger.debug(f"Data is not on a grid. "
-                                f"Reduction functions are ignored, "
-                                f"axes will simply be removed.")
+            self.node_logger.debug("Data is not on a grid. "
+                                "Reduction functions are ignored, "
+                                "axes will simply be removed.")
 
         for n in dnames:
             for ax, reduction in self._reductions.items():
-                fun: Optional[ReductionMethod]
+                fun: ReductionMethod | None
                 if reduction is not None:
                     fun, arg, kw = reduction
                 else:
@@ -565,7 +568,7 @@ class DimensionReducer(Node):
 
                     # support for both pre-defined and custom functions
                     if isinstance(fun, ReductionMethod):
-                        funCall: Optional[Callable[..., Any]] = reductionFunc[fun]
+                        funCall: Callable[..., Any] | None = reductionFunc[fun]
                     else:
                         funCall = fun
 
@@ -628,14 +631,14 @@ class DimensionReducer(Node):
                 fun = reduction[0]
                 if len(reduction) == 1:
                     arg = []
-                    kw: Dict[str, int] = {}
+                    kw: dict[str, int] = {}
                 elif len(reduction) == 2:
                     arg = reduction[1]
                     kw = {}
                 else:
                     arg = reduction[1]
                     kw = reduction[2]
-            except:
+            except (IndexError, TypeError):
                 self.node_logger.warning(
                     f'Reduction for axis {ax} not in the right format.'
                 )
@@ -666,8 +669,8 @@ class DimensionReducer(Node):
 
     def process(
             self,
-            dataIn: Optional[DataDictBase] = None) -> \
-            Optional[Dict[str, Optional[DataDictBase]]]:
+            dataIn: DataDictBase | None = None) -> \
+            dict[str, DataDictBase | None] | None:
         if dataIn is None:
             return None
 
@@ -682,7 +685,7 @@ class DimensionReducer(Node):
         data = data.mask_invalid()
         data = self._applyDimReductions(data)
 
-        return dict(dataOut=data)
+        return {'dataOut': data}
 
     def setupUi(self) -> None:
         super().setupUi()
@@ -693,7 +696,7 @@ class DimensionReducer(Node):
 
 class XYSelectorNodeWidget(NodeWidget[XYSelectionWidget]):
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         self.icon = get_xySelectIcon()
         super().__init__(embedWidgetClass=XYSelectionWidget)
         assert self.widget is not None
@@ -710,10 +713,10 @@ class XYSelectorNodeWidget(NodeWidget[XYSelectionWidget]):
             lambda x: self.signalOption('dimensionRoles')
         )
 
-    def getRoles(self) -> Dict[str, Union[str, Tuple[ReductionMethod, List[Any], Dict[str, Any]]]]:
+    def getRoles(self) -> dict[str, str | tuple[ReductionMethod, list[Any], dict[str, Any]]]:
         assert self.widget is not None
         widgetRoles = self.widget.getRoles()
-        roles: Dict[str, Union[str, Tuple[ReductionMethod, List[Any], Dict[str, Any]]]] = {}
+        roles: dict[str, str | tuple[ReductionMethod, list[Any], dict[str, Any]]] = {}
         for dimName, rolesOptions in widgetRoles.items():
             role = rolesOptions['role']
             opts = rolesOptions['options']
@@ -728,7 +731,7 @@ class XYSelectorNodeWidget(NodeWidget[XYSelectionWidget]):
 
         return roles
 
-    def setRoles(self, roles: Dict[str, str]) -> None:
+    def setRoles(self, roles: dict[str, str]) -> None:
         assert self.widget is not None
         # when this is called, we do not want the UI to signal changes.
         self.widget.emitRoleChangeSignal = False
@@ -737,31 +740,31 @@ class XYSelectorNodeWidget(NodeWidget[XYSelectionWidget]):
             if role in ['x-axis', 'y-axis']:
                 self.widget.setRole(dimName, role)
             elif isinstance(role, tuple):
-                method, arg, kw = role
+                method, _arg, kw = role
                 methodName = method.value
                 self.widget.setRole(dimName, methodName, **kw)
             elif role is None:
                 self.widget.setRole(dimName, 'None')
 
-        for dimName, _ in self.widget.getRoles().items():
-            if dimName not in roles.keys():
+        for dimName in self.widget.getRoles():
+            if dimName not in roles:
                 self.widget.setRole(dimName, 'None')
 
         self.widget.emitRoleChangeSignal = True
 
-    def setReductionValues(self, val: Dict[str, float]) -> None:
+    def setReductionValues(self, val: dict[str, float]) -> None:
         if self.widget is not None:
             for dim, value in val.items():
                 self.widget.setElementSelectionInfo(dim, str(value))
 
     def setData(self,
                 structure: DataDictBase,
-                shapes: Dict[str, Dict[int, int]],
-                dtype: Type[DataDictBase]) -> None:
+                shapes: dict[str, dict[int, int]],
+                dtype: type[DataDictBase]) -> None:
         assert self.widget is not None
         self.widget.setData(structure, shapes, dtype)
 
-    def setShapes(self, shapes: Dict[str, Dict[int, int]]) -> None:
+    def setShapes(self, shapes: dict[str, dict[int, int]]) -> None:
         assert self.widget is not None
         self.widget.setShapes(shapes)
 
@@ -772,21 +775,21 @@ class XYSelector(DimensionReducer):
     uiClass = XYSelectorNodeWidget
 
     def __init__(self, name: str):
-        self._xyAxes: Tuple[Optional[str], Optional[str]] = (None, None)
+        self._xyAxes: tuple[str | None, str | None] = (None, None)
         super().__init__(name)
 
     @property
-    def xyAxes(self) -> Tuple[Optional[str], Optional[str]]:
+    def xyAxes(self) -> tuple[str | None, str | None]:
         return self._xyAxes
 
     @xyAxes.setter
     @updateOption('xyAxes')
-    def xyAxes(self, val: Tuple[Optional[str], Optional[str]]) -> None:
+    def xyAxes(self, val: tuple[str | None, str | None]) -> None:
         self._xyAxes = val
 
     @property
-    def dimensionRoles(self) -> Dict[str, Union[str, ReductionType, None]]:
-        dr: Dict[str, Union[str, ReductionType, None]] = {}
+    def dimensionRoles(self) -> dict[str, str | ReductionType | None]:
+        dr: dict[str, str | ReductionType | None] = {}
         if self.xyAxes[0] is not None:
             dr[self.xyAxes[0]] = 'x-axis'
         if self.xyAxes[1] is not None:
@@ -797,7 +800,7 @@ class XYSelector(DimensionReducer):
 
     @dimensionRoles.setter
     @updateOption('dimensionRoles')
-    def dimensionRoles(self, val: Dict[str, str]) -> None:
+    def dimensionRoles(self, val: dict[str, str]) -> None:
         x = None
         y = None
         for dimName, role in val.items():
@@ -806,7 +809,7 @@ class XYSelector(DimensionReducer):
             elif role == 'y-axis':
                 y = dimName
             else:
-                self._reductions[dimName] = cast(Optional[ReductionType], role)
+                self._reductions[dimName] = cast(ReductionType | None, role)
         self._xyAxes = (x, y)
 
     def validateOptions(self, data: DataDictBase) -> bool:
@@ -827,7 +830,7 @@ class XYSelector(DimensionReducer):
         if len(availableAxes) > 0:
             if self._xyAxes[0] is None:
                 self.node_logger.debug(
-                    f'x-Axis is None. this will result in empty output data.')
+                    'x-Axis is None. this will result in empty output data.')
                 return False
             elif self._xyAxes[0] not in availableAxes:
                 self.node_logger.warning(
@@ -835,13 +838,13 @@ class XYSelector(DimensionReducer):
                 return False
 
             if self._xyAxes[1] is None:
-                self.node_logger.debug(f'y-Axis is None; result will be 1D')
+                self.node_logger.debug('y-Axis is None; result will be 1D')
             elif self._xyAxes[1] not in availableAxes:
                 self.node_logger.warning(
                     f'y-Axis {self._xyAxes[1]} not present in data')
                 return False
             elif self._xyAxes[1] == self._xyAxes[0]:
-                self.node_logger.warning(f"y-Axis cannot be equal to x-Axis.")
+                self.node_logger.warning("y-Axis cannot be equal to x-Axis.")
                 return False
 
         # below we actually mess with the reduction options, but
@@ -851,7 +854,7 @@ class XYSelector(DimensionReducer):
 
         # Check: an axis marked as x/y cannot be also reduced.
         delete = []
-        for n, _ in self._reductions.items():
+        for n in self._reductions:
             if n in self._xyAxes:
                 self.node_logger.debug(
                     f"{n} has been selected as axis, cannot be reduced.")
@@ -862,21 +865,20 @@ class XYSelector(DimensionReducer):
 
         # check: axes not marked as x/y should all be reduced.
         for ax in availableAxes:
-            if ax not in self._xyAxes:
-                if ax not in self._reductions:
-                    self.node_logger.debug(
-                        f"{ax} must be reduced. "
-                        f"Default to selecting first element.")
+            if ax not in self._xyAxes and ax not in self._reductions:
+                self.node_logger.debug(
+                    f"{ax} must be reduced. "
+                    f"Default to selecting first element.")
 
-                    # reductions are only supported on GridData
-                    if isinstance(data, MeshgridDataDict):
-                        red: Optional[ReductionType] = (ReductionMethod.elementSelection, [],
-                               dict(index=0))
-                    else:
-                        red = None
+                # reductions are only supported on GridData
+                if isinstance(data, MeshgridDataDict):
+                    red: ReductionType | None = (ReductionMethod.elementSelection, [],
+                           {'index': 0})
+                else:
+                    red = None
 
-                    self._reductions[ax] = red
-                    reductionsChanged = True
+                self._reductions[ax] = red
+                reductionsChanged = True
 
         # emit signal that we've changed things
         if reductionsChanged:
@@ -887,8 +889,8 @@ class XYSelector(DimensionReducer):
 
     def process(
             self,
-            dataIn: Optional[DataDictBase] = None
-    ) -> Optional[Dict[str, Optional[DataDictBase]]]:
+            dataIn: DataDictBase | None = None
+    ) -> dict[str, DataDictBase | None] | None:
         if dataIn is None:
             return None
 
@@ -909,4 +911,4 @@ class XYSelector(DimensionReducer):
         if self.ui is not None:
             self.ui.setRoles(self.dimensionRoles)
 
-        return dict(dataOut=data)
+        return {'dataOut': data}

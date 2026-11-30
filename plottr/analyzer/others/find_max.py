@@ -1,4 +1,5 @@
-from typing import Any, Union, Tuple
+from typing import Any
+
 import numpy as np
 
 from ..base import Analysis, AnalysisResult
@@ -7,13 +8,13 @@ from ..base import Analysis, AnalysisResult
 class FindMax(Analysis):
     """A simple example class to illustrate the concept."""
 
-    def analyze(self, coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
+    def analyze(self, coordinates: tuple[np.ndarray, ...] | np.ndarray,
                 data: np.ndarray, *args: Any, **kwargs: Any) -> AnalysisResult:
         i = np.argmax(data)
 
         return AnalysisResult(
-            dict(
-                max_val=data[i],
-                max_pos=coordinates[i]
-            )
+            {
+                "max_val": data[i],
+                "max_pos": coordinates[i]
+            }
         )

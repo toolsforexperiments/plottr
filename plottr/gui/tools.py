@@ -2,7 +2,6 @@
 
 helpers and tools for creating GUI elements.
 """
-from typing import List, Dict, Union
 
 from numpy import rint
 
@@ -35,7 +34,7 @@ def widgetDialog(*widget: QtWidgets.QWidget, title: str = '',
     return win
 
 
-def dictToTreeWidgetItems(d: Dict[str, Union[dict, str]]) -> List[QtWidgets.QTreeWidgetItem]:
+def dictToTreeWidgetItems(d: dict[str, dict | str]) -> list[QtWidgets.QTreeWidgetItem]:
     items = []
     for k, v in d.items():
         if not isinstance(v, dict):

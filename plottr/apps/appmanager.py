@@ -14,20 +14,32 @@ app processes. An app can be launched using the launchApp function.
 """
 
 import sys
-import zmq
+from collections.abc import Callable
 from pathlib import Path
-from typing import Dict, Union, Any, Callable, Tuple, Optional
-
 from traceback import print_exception
-from plottr import QtCore, QtWidgets, QtGui, Flowchart, Signal, Slot, log, qtsleep, plottrPath, PYSIDE6
+from typing import Any
+
+import zmq
+
+from plottr import (
+    PYSIDE6,
+    Flowchart,
+    QtCore,
+    QtGui,
+    QtWidgets,
+    Signal,
+    Slot,
+    log,
+    plottrPath,
+    qtsleep,
+)
 from plottr.gui.widgets import PlotWindow
 
-
 #: The type of a plottr app
-AppType = Callable[[Any], Tuple[Flowchart, PlotWindow]]
+AppType = Callable[[Any], tuple[Flowchart, PlotWindow]]
 
 #: The type of the ids.
-IdType = Union[int, str]
+IdType = int | str
 
 
 logger = log.getLogger(__name__)
@@ -53,7 +65,7 @@ class AppServer(QtCore.QObject):
 
     messageReceived = Signal(object)
 
-    def __init__(self, port: str, parent: Optional[QtCore.QObject] = None):
+    def __init__(self, port: str, parent: QtCore.QObject | None = None):
         """
         Constructor for :class: `.AppServer`
 
@@ -69,7 +81,7 @@ class AppServer(QtCore.QObject):
         self.reply = None
         self.running = True
 
-        self.socket: Optional[zmq.Socket] = self.context.socket(zmq.REP)
+        self.socket: zmq.Socket | None = self.context.socket(zmq.REP)
         self.poller = zmq.Poller()
         self.poller.register(self.socket, zmq.POLLIN)
 
@@ -132,7 +144,7 @@ class App(QtCore.QObject):
     #:  Any python object that can be pickled.
     replyReady = Signal(object)
 
-    def __init__(self, setupFunc: AppType, port: int, parent: Optional[QtCore.QObject] = None, *args: Any):
+    def __init__(self, setupFunc: AppType, port: int, parent: QtCore.QObject | None = None, *args: Any):
         super().__init__(parent=parent)
 
         self.fc, self.win = setupFunc(args[0])
@@ -142,8 +154,8 @@ class App(QtCore.QObject):
         self.win.windowClosed.connect(self.onQuit)
 
         self.port = port
-        self.server: Optional[AppServer] = AppServer(str(port))
-        self.serverThread: Optional[QtCore.QThread] = QtCore.QThread()
+        self.server: AppServer | None = AppServer(str(port))
+        self.serverThread: QtCore.QThread | None = QtCore.QThread()
 
         self.replyReady.connect(self.server.loadReply)
         self.server.messageReceived.connect(self.onMessageReceived)
@@ -152,7 +164,7 @@ class App(QtCore.QObject):
         self.serverThread.start()
 
     @Slot(object)
-    def onMessageReceived(self, message: Tuple[str, str, Any]) -> None:
+    def onMessageReceived(self, message: tuple[str, str, Any]) -> None:
         """
         Handles message reception and reply to the app. Emits the signal replyReady with the reply. The signal is
         connected to the AppServer and the server sends the reply back.
@@ -196,12 +208,11 @@ class App(QtCore.QObject):
                                           f"or getting output values ('getOutput'). "
                                           f"'{targetProperty}' is not known.")
         else:
-            ret: Union[bool, Exception]
             try:
                 node = self.fc.nodes()[targetName]
                 setattr(node, targetProperty, value)
                 reply = True
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- Return remote node errors to the requesting client.
                 reply = e
 
         self.replyReady.emit(reply)
@@ -236,9 +247,9 @@ class ProcessMonitor(QtCore.QObject):
     #:  * The Id of the newly closed process.
     processTerminated = Signal(object)
 
-    def __init__(self, parent: Optional[QtCore.QObject] = None):
+    def __init__(self, parent: QtCore.QObject | None = None):
         super().__init__(parent=parent)
-        self.processes: Dict[IdType, QtCore.QProcess] = {}
+        self.processes: dict[IdType, QtCore.QProcess] = {}
         self.checking = True
 
     @Slot(object, object)
@@ -268,10 +279,7 @@ class ProcessMonitor(QtCore.QObject):
             processesCopy = self.processes.copy()
             for Id, p in processesCopy.items():
                 state = p.state()
-                if PYSIDE6 and state == QtCore.QProcess.ProcessState.NotRunning:
-                    del self.processes[Id]
-                    self.processTerminated.emit(Id)
-                elif not PYSIDE6 and state == QtCore.QProcess.NotRunning:
+                if PYSIDE6 and state == QtCore.QProcess.ProcessState.NotRunning or not PYSIDE6 and state == QtCore.QProcess.NotRunning:
                     del self.processes[Id]
                     self.processTerminated.emit(Id)
                 else:
@@ -316,22 +324,22 @@ class AppManager(QtWidgets.QWidget):
 
     closeProcmon = Signal()
 
-    def __init__(self, initialPort: int = 12345, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, initialPort: int = 12345, parent: QtWidgets.QWidget | None = None):
         """
         Constructor of AppManager.
 
         :param initialPort: The first port to be assigned to the first App.
         """
         super().__init__(parent=parent)
-        self.processes: Dict[IdType, Dict[str, Union[QtCore.QProcess, zmq.sugar.socket.Socket, int]]] = {}
+        self.processes: dict[IdType, dict[str, QtCore.QProcess | zmq.sugar.socket.Socket | int]] = {}
 
         self.context = zmq.Context()
         self.poller = zmq.Poller()
         self.address = '127.0.0.1'
         self.initialPort = initialPort  # This is the port that will be automatically assigned to the next app
 
-        self.procmon: Optional[ProcessMonitor] = ProcessMonitor()
-        self.procmonThread: Optional[QtCore.QThread] = QtCore.QThread(parent=self)
+        self.procmon: ProcessMonitor | None = ProcessMonitor()
+        self.procmonThread: QtCore.QThread | None = QtCore.QThread(parent=self)
         self.procmon.moveToThread(self.procmonThread)
         self.newProcess.connect(self.procmon.onNewProcess)
         self.procmon.processTerminated.connect(self.onProcessEnded)
@@ -361,7 +369,7 @@ class AppManager(QtWidgets.QWidget):
             process.start(sys.executable, fullArgs)
             process.waitForStarted(100)
             socket = self.context.socket(zmq.REQ)
-            socket.connect(f'tcp://{self.address}:{str(port)}')
+            socket.connect(f'tcp://{self.address}:{port!s}')
             self.poller.register(socket, zmq.POLLIN)
             self.processes[Id] = {'process': process,
                                   'port': port,
@@ -396,9 +404,7 @@ class AppManager(QtWidgets.QWidget):
         assert isinstance(socket, zmq.sugar.socket.Socket)
         socket.send_pyobj('ping')
         reply = socket.recv_pyobj()
-        if reply == 'pong':
-            return True
-        return False
+        return reply == 'pong'
 
     def message(self, Id: IdType, targetName: str, targetProperty: str, value: Any) -> Any:
         """Send a message to an app instance.
@@ -465,7 +471,7 @@ class AppManager(QtWidgets.QWidget):
             self.procmonThread.deleteLater()
             self.procmonThread = None
 
-        for Id, data in self.processes.items():
+        for data in self.processes.values():
             process = data['process']
             assert isinstance(process, QtCore.QProcess)
             process.close()

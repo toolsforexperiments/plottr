@@ -2,10 +2,12 @@
 Script obtained from: https://doc-snapshots.qt.io/qtforpython-dev/examples/example_widgets_itemviews_jsonmodel.html
 """
 
-from typing import Any, List, Dict, Union, Optional
 from pathlib import Path
+from typing import Any, Optional
 
-from .. import API_NAME as __binding__, QtCore, QtWidgets
+from .. import API_NAME as __binding__
+from .. import QtCore, QtWidgets
+
 QAbstractItemModel = QtCore.QAbstractItemModel
 QModelIndex = QtCore.QModelIndex
 QObject = QtCore.QObject
@@ -21,7 +23,7 @@ class TreeItem:
         self._key = ""
         self._value = ""
         self._value_type: Any = None
-        self._children: List["TreeItem"] = []
+        self._children: list[TreeItem] = []
 
     def appendChild(self, item: "TreeItem") -> None:
         """Add item as a child"""
@@ -75,7 +77,7 @@ class TreeItem:
 
     @classmethod
     def load(
-        cls, value: Union[List, Dict], parent: Optional["TreeItem"] = None, sort: bool = True
+        cls, value: list | dict, parent: Optional["TreeItem"] = None, sort: bool = True
     ) -> "TreeItem":
         """Create a 'root' TreeItem from a nested list or a nested dictonary
 
@@ -95,17 +97,17 @@ class TreeItem:
         if isinstance(value, dict):
             items = sorted(value.items()) if sort else value.items()
 
-            for key, value in items:
-                child = cls.load(value, rootItem)
+            for key, child_value in items:
+                child = cls.load(child_value, rootItem)
                 child.key = key
-                child.value_type = type(value)
+                child.value_type = type(child_value)
                 rootItem.appendChild(child)
 
         elif isinstance(value, list):
-            for index, value in enumerate(value):
-                child = cls.load(value, rootItem)
+            for index, child_value in enumerate(value):
+                child = cls.load(child_value, rootItem)
                 child.key = str(index)
-                child.value_type = type(value)
+                child.value_type = type(child_value)
                 rootItem.appendChild(child)
 
         else:
@@ -118,7 +120,7 @@ class TreeItem:
 class JsonModel(QAbstractItemModel):
     """ An editable model of Json data """
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
 
         self._rootItem = TreeItem()
@@ -166,9 +168,8 @@ class JsonModel(QAbstractItemModel):
             if index.column() == 1:
                 return item.value
 
-        elif role == Qt.EditRole:
-            if index.column() == 1:
-                return item.value
+        elif role == Qt.EditRole and index.column() == 1:
+            return item.value
 
     def setData(self, index: QModelIndex, value: Any, role: Qt.ItemDataRole) -> bool:  #type: ignore[override]
         """Override from QAbstractItemModel
@@ -181,23 +182,22 @@ class JsonModel(QAbstractItemModel):
             role (Qt.ItemDataRole)
 
         """
-        if role == Qt.EditRole:
-            if index.column() == 1:
-                item = index.internalPointer()
-                item.value = str(value)
+        if role == Qt.EditRole and index.column() == 1:
+            item = index.internalPointer()
+            item.value = str(value)
 
-                if __binding__ in ("PySide", "PyQt5"):
-                    self.dataChanged.emit(index, index)
-                else:
-                    self.dataChanged.emit(index, index, [Qt.EditRole])
+            if __binding__ in ("PySide", "PyQt5"):
+                self.dataChanged.emit(index, index)
+            else:
+                self.dataChanged.emit(index, index, [Qt.EditRole])
 
-                return True
+            return True
 
         return False
 
     def headerData(  #type: ignore[override]
         self, section: int, orientation: Qt.Orientation, role: Qt.ItemDataRole
-    ) -> Optional[str]:
+    ) -> str | None:
         """Override from QAbstractItemModel
 
         For the JsonModel, it returns only data for columns (orientation = Horizontal)
@@ -211,7 +211,7 @@ class JsonModel(QAbstractItemModel):
 
         return None
 
-    def index(self, row: int, column: int, parent: QModelIndex = QModelIndex()) -> QModelIndex:  # type: ignore[override]
+    def index(self, row: int, column: int, parent: QModelIndex = QModelIndex()) -> QModelIndex:  # type: ignore[override]  # noqa: B008 -- Qt's invalid index is a read-only default.
         """Override from QAbstractItemModel
 
         Return index according row, column and parent
@@ -245,7 +245,7 @@ class JsonModel(QAbstractItemModel):
 
         return self.createIndex(parentItem.row(), 0, parentItem)
 
-    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # type: ignore[override]
+    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # type: ignore[override]  # noqa: B008 -- Preserve the Qt override signature.
         """Override from QAbstractItemModel
 
         Return row count from parent index
@@ -260,7 +260,7 @@ class JsonModel(QAbstractItemModel):
 
         return parentItem.childCount()
 
-    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:  # type: ignore[override]
+    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:  # type: ignore[override]  # noqa: B008 -- Preserve the Qt override signature.
         """Override from QAbstractItemModel
 
         Return column number. For the model, it always return 2 columns
@@ -272,7 +272,7 @@ class JsonModel(QAbstractItemModel):
 
         Return flags of index
         """
-        flags = super(JsonModel, self).flags(index)
+        flags = super().flags(index)
 
         if index.column() == 1:
             return Qt.ItemIsEditable | flags

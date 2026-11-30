@@ -1,14 +1,13 @@
 """Convenience tools for generating ``pyqtgraph`` plots that can
 be used in plottr's automatic plotting framework."""
-
-from typing import Optional, Tuple
+import logging
 
 import numpy as np
 import pyqtgraph as pg
 
 from plottr import QtCore, QtWidgets, config_entry
 
-__all__ = ['PlotBase', 'Plot']
+__all__ = ['Plot', 'PlotBase']
 
 
 class PlotBase(QtWidgets.QWidget):
@@ -21,7 +20,7 @@ class PlotBase(QtWidgets.QWidget):
     This base class should be inherited to use.
     """
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
 
         #: central layout of the widget. only contains a graphics layout.
@@ -49,7 +48,7 @@ class PlotBase(QtWidgets.QWidget):
 class Plot(PlotBase):
     """A simple plot with a single ``PlotItem``."""
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
         legend = self.plot.addLegend(offset=(5, 5), pen='#999',
                                      brush=(255, 255, 255, 150))
@@ -71,22 +70,25 @@ class PlotWithColorbar(PlotBase):
     #: colorbar
     colorbar: pg.ColorBarItem
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
 
         cmap_name = config_entry('main', 'pyqtgraph', 'default_colormap')
         try:
             cmap = pg.colormap.get(cmap_name)
-        except:
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "Could not load colormap %r; using CET-L1", cmap_name, exc_info=True
+            )
             cmap = pg.colormap.get('CET-L1')
 
         self.colorbar: pg.ColorBarItem = pg.ColorBarItem(interactive=True, values=(0, 1),
                                                          colorMap=cmap, width=15)
         self.graphicsLayout.addItem(self.colorbar)
 
-        self.img: Optional[pg.ImageItem] = None
-        self.scatter: Optional[pg.ScatterPlotItem] = None
-        self.scatterZVals: Optional[np.ndarray] = None
+        self.img: pg.ImageItem | None = None
+        self.scatter: pg.ScatterPlotItem | None = None
+        self.scatterZVals: np.ndarray | None = None
 
         # Recolor scatter points when the user changes the colorbar levels.
         # This is a no-op while no scatter plot is shown, so the slot can stay
@@ -164,7 +166,7 @@ class PlotWithColorbar(PlotBase):
             colors = self.colorbar.colorMap().mapToQColor(z_norm)
             self.scatter.setBrush(colors)
 
-    def _normalizeColors(self, z: np.ndarray, levels: Tuple[float, float]) -> np.ndarray:
+    def _normalizeColors(self, z: np.ndarray, levels: tuple[float, float]) -> np.ndarray:
         scale = levels[1] - levels[0]
         if scale > 0:
             return (z - levels[0]) / scale

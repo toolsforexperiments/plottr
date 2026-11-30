@@ -1,8 +1,12 @@
 import numpy as np
 
 from plottr.data.datadict import MeshgridDataDict
-from plottr.node.dim_reducer import DimensionReducer, ReductionMethod, XYSelector, \
-    selectAxisElement
+from plottr.node.dim_reducer import (
+    DimensionReducer,
+    ReductionMethod,
+    XYSelector,
+    selectAxisElement,
+)
 from plottr.node.tools import linearFlowchart
 from plottr.utils import num
 
@@ -36,10 +40,10 @@ def test_reduction(qtbot):
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     vals = xx * yy * zz
     data = MeshgridDataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        vals=dict(values=vals, axes=['x', 'y', 'z'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        vals={'values': vals, 'axes': ['x', 'y', 'z']}
     )
     assert data.validate()
 
@@ -85,10 +89,10 @@ def test_xy_selector(qtbot):
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     vals = xx * yy * zz
     data = MeshgridDataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        vals=dict(values=vals, axes=['x', 'y', 'z'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        vals={'values': vals, 'axes': ['x', 'y', 'z']}
     )
     assert data.validate()
 
@@ -132,10 +136,10 @@ def test_xy_selector_with_roles(qtbot):
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     vals = xx * yy * zz
     data = MeshgridDataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        vals=dict(values=vals, axes=['x', 'y', 'z'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        vals={'values': vals, 'axes': ['x', 'y', 'z']}
     )
     assert data.validate()
 

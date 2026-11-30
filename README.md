@@ -55,6 +55,19 @@ conda install plottr
 To install from source: clone the repo, and install using
 `pip install -e .[pyside6]` (or another binding extra of your choice).
 
+### Development checks
+
+Run `ruff check .` from the repository root with Ruff 0.17.6. The project uses
+Ruff's default rules without a custom rule selection.
+
+The Ruff lint hook is pinned to the same version and runs over the whole
+repository, including files such as documentation snippets that Ruff discovers.
+Run it with `prek --all-files`, or use `prek install` to enable it on commits.
+There is no formatting hook.
+
+CI runs the hooks on pull requests to `master`, including Dependabot pull
+requests. Dependabot checks for hook revision updates daily.
+
 ### Using plottr in your own Qt application
 
 Python's cyclic garbage collector can segfault Qt applications if it happens

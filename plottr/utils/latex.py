@@ -11,7 +11,6 @@ import re
 
 import unicodeit
 
-
 _LATEX_INDICATOR = re.compile(
     r'\\[a-zA-Z]'   # backslash command  (\alpha, \frac, …)
     r'|\$'           # dollar-sign math delimiter

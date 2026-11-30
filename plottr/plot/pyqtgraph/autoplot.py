@@ -9,22 +9,30 @@ object for plotting data automatically using ``pyqtgraph``.
 """
 
 import logging
-from pathlib import Path
 import time
 from dataclasses import dataclass
-from typing import List, Optional, Any
+from pathlib import Path
+from typing import Any, Self
 
 import numpy as np
 from pyqtgraph import mkPen
 
-from plottr import QtWidgets, QtCore, Signal, Slot, QAction, QActionGroup, \
-    config_entry as getcfg
+from plottr import QAction, QActionGroup, QtCore, QtWidgets, Signal, Slot
+from plottr import config_entry as getcfg
 from plottr.data.datadict import DataDictBase
 from plottr.utils.latex import latex_to_html
-from .plots import Plot, PlotWithColorbar, PlotBase
-from ..base import AutoFigureMaker as BaseFM, PlotDataType, \
-    PlotItem, ComplexRepresentation, determinePlotDataType, \
-    PlotWidgetContainer, PlotWidget, ClipboardMessageMixin
+
+from ..base import AutoFigureMaker as BaseFM
+from ..base import (
+    ClipboardMessageMixin,
+    ComplexRepresentation,
+    PlotDataType,
+    PlotItem,
+    PlotWidget,
+    PlotWidgetContainer,
+    determinePlotDataType,
+)
+from .plots import Plot, PlotBase, PlotWithColorbar
 
 logger = logging.getLogger(__name__)
 
@@ -38,14 +46,14 @@ class FigureWidget(QtWidgets.QWidget):
     so that many subplots remain readable.
     """
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         """Constructor for :class:`.FigureMakerWidget`.
 
         :param parent: parent widget.
         """
         super().__init__(parent=parent)
 
-        self.subPlots: List[PlotBase] = []
+        self.subPlots: list[PlotBase] = []
         self._minPlotHeight: int = 75
 
         self.title = QtWidgets.QLabel(parent=self)
@@ -79,7 +87,7 @@ class FigureWidget(QtWidgets.QWidget):
         self.subPlots.append(plot)
         # Don't add to layout yet — _arrangeGrid() is called after all plots are added
 
-    def _arrangeGrid(self, min_plot_height: Optional[int] = None) -> None:
+    def _arrangeGrid(self, min_plot_height: int | None = None) -> None:
         """Arrange subplots on a near-square grid, matching matplotlib's layout."""
         n = len(self.subPlots)
 
@@ -160,9 +168,9 @@ class FigureMaker(BaseFM):
     # TODO: make scrollable when many figures (set min size)?
     # TODO: check for valid plot data
 
-    def __init__(self, widget: Optional[FigureWidget] = None,
+    def __init__(self, widget: FigureWidget | None = None,
                  clearWidget: bool = True,
-                 parentWidget: Optional[QtWidgets.QWidget] = None):
+                 parentWidget: QtWidgets.QWidget | None = None):
         """Constructor for :class:`.FigureMaker`.
 
         :param widget: a widget produced by an earlier use of this class
@@ -186,7 +194,7 @@ class FigureMaker(BaseFM):
             self.widget = widget
 
     # re-implementing to get correct type annotation.
-    def __enter__(self) -> "FigureMaker":
+    def __enter__(self) -> Self:
         return self
 
     def subPlotFromId(self, subPlotId: int) -> PlotBase:
@@ -196,7 +204,7 @@ class FigureMaker(BaseFM):
                isinstance(subPlots[0], PlotBase)
         return subPlots[0]
 
-    def makeSubPlots(self, nSubPlots: int) -> List[PlotBase]:
+    def makeSubPlots(self, nSubPlots: int) -> list[PlotBase]:
         """Create empty subplots in the widgets.
 
         If ``clearWidget`` was not set to ``True`` in the constructor,
@@ -227,9 +235,8 @@ class FigureMaker(BaseFM):
         subPlot = self.subPlotFromId(subPlotId)
 
         # label the x axis if there's only one x label
-        if isinstance(subPlot, Plot):
-            if len(set(labels[0])) == 1:
-                subPlot.plot.setLabel("bottom", latex_to_html(labels[0][0]))
+        if isinstance(subPlot, Plot) and len(set(labels[0])) == 1:
+            subPlot.plot.setLabel("bottom", latex_to_html(labels[0][0]))
 
         if isinstance(subPlot, PlotWithColorbar):
             if len(set(labels[0])) == 1:
@@ -250,12 +257,12 @@ class FigureMaker(BaseFM):
                 plotItem.plotDataType = PlotDataType.scatter2d
         
         #If the Complex Representation is LogMag
-        if self.complexRepresentation == ComplexRepresentation.log_MagAndPhase:
-
-            #Switch the 1d plots to the logarithmic variation if the plot is the Magnitude plot (not the Phase Plot)
-            if plotItem.subPlot == 0:
-                if plotItem.plotDataType == PlotDataType.scatter1d: plotItem.plotDataType = PlotDataType.log10_scatter1d
-                if plotItem.plotDataType == PlotDataType.line1d: plotItem.plotDataType = PlotDataType.log10_line1d
+        # Apply logarithmic plotting only to magnitude, not phase.
+        if self.complexRepresentation == ComplexRepresentation.log_MagAndPhase and plotItem.subPlot == 0:
+            if plotItem.plotDataType == PlotDataType.scatter1d:
+                plotItem.plotDataType = PlotDataType.log10_scatter1d
+            if plotItem.plotDataType == PlotDataType.line1d:
+                plotItem.plotDataType = PlotDataType.log10_line1d
         
         if plotItem.plotDataType in [PlotDataType.scatter1d, PlotDataType.line1d,PlotDataType.log10_line1d,PlotDataType.log10_scatter1d]:
             self._1dPlot(plotItem)
@@ -309,7 +316,7 @@ class FigureMaker(BaseFM):
     def _scatterPlot2d(self, plotItem: PlotItem) -> None:
         subPlot = self.subPlotFromId(plotItem.subPlot)
         assert isinstance(subPlot, PlotWithColorbar) and len(plotItem.data) == 3
-        assert not self.complexRepresentation == ComplexRepresentation.log_MagAndPhase
+        assert self.complexRepresentation != ComplexRepresentation.log_MagAndPhase
         subPlot.setScatter2d(*plotItem.data)
 
 
@@ -319,17 +326,17 @@ class AutoPlot(ClipboardMessageMixin, PlotWidget):
     Uses :class:`.FigureMaker` to produce subplots.
     """
 
-    def __init__(self, parent: Optional[PlotWidgetContainer]) -> None:
+    def __init__(self, parent: PlotWidgetContainer | None) -> None:
         """Constructor for the pyqtgraph auto plot widget.
 
         :param parent: plot widget container
         """
         super().__init__(parent=parent)
 
-        self.fmWidget: Optional[FigureWidget] = None
-        self.figConfig: Optional[FigureConfigToolBar] = None
+        self.fmWidget: FigureWidget | None = None
+        self.figConfig: FigureConfigToolBar | None = None
         self.figOptions: FigureOptions = FigureOptions()
-        self.title : Optional[str] = None
+        self.title : str | None = None
 
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
@@ -344,7 +351,7 @@ class AutoPlot(ClipboardMessageMixin, PlotWidget):
         self.setMinimumSize(*getcfg('main', 'pyqtgraph', 'minimum_plot_size',
                                     default=(400, 400)))
 
-    def setData(self, data: Optional[DataDictBase]) -> None:
+    def setData(self, data: DataDictBase | None) -> None:
         """Uses :class:`.FigureMaker` to populate the plot(s).
 
         This method aims to re-use existing plotwidgets if possible -- i.e.,
@@ -384,7 +391,7 @@ class AutoPlot(ClipboardMessageMixin, PlotWidget):
                 inds = self.data.axes(dep)
                 dvals = self.data.data_vals(dep)
                 pdt = determinePlotDataType(self.data.extract([dep]))
-                plotId = fm.addData(
+                _plotId = fm.addData(
                     *[np.asanyarray(self.data.data_vals(n)) for n in inds] + [dvals],
                     labels=[str(self.data.label(n)) for n in inds] + [str(self.data.label(dep))],
                     plotDataType=pdt,
@@ -424,8 +431,8 @@ class AutoPlot(ClipboardMessageMixin, PlotWidget):
                 if not all(val.imag == 0):
                     self.figOptions.imagData = True
                     break
-            except:
-                 if not val.imag == 0:
+            except TypeError:
+                 if val.imag != 0:
                     self.figOptions.imagData = True
                     break
 
@@ -470,7 +477,7 @@ class AutoPlot(ClipboardMessageMixin, PlotWidget):
         local = vb.mapFromScene(event.scenePos())
         if vb.boundingRect().contains(local):
             pt = vb.mapSceneToView(event.scenePos())
-            coord_str = '({:.8g}, {:.8g})'.format(pt.x(), pt.y())
+            coord_str = f'({pt.x():.8g}, {pt.y():.8g})'
             QtWidgets.QApplication.clipboard().setText(coord_str)
             self.showClipboardMessage(f"Copied {coord_str} to clipboard")
 
@@ -547,7 +554,7 @@ class FigureConfigToolBar(QtWidgets.QToolBar):
     figSaved = Signal()
 
     def __init__(self, options: FigureOptions,
-                 parent: Optional[QtWidgets.QWidget] = None) -> None:
+                 parent: QtWidgets.QWidget | None = None) -> None:
         """Constructor.
 
         :param options: options object. GUI interaction will make changes
@@ -621,7 +628,7 @@ class FigureConfigToolBar(QtWidgets.QToolBar):
         for k in ComplexRepresentation:
 
             #Checks instance of non-imaginary data (to only enable real view) and 2 independent variables (to disable logMag view)
-            if not self.options.imagData and not k == ComplexRepresentation.real: continue
+            if not self.options.imagData and k != ComplexRepresentation.real: continue
             if self.options.numAxes == 2 and k == ComplexRepresentation.log_MagAndPhase: continue
 
             a = QAction(k.label, complexOptions)

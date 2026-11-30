@@ -1,10 +1,9 @@
+import numpy as np
 from numpy.testing import assert_allclose
 
 from plottr.data.datadict import DataDict
-from plottr.node.tools import linearFlowchart
 from plottr.node.scaleunits import ScaleUnits
-
-import numpy as np
+from plottr.node.tools import linearFlowchart
 
 
 def test_basic_scale_units(qtbot):
@@ -13,7 +12,7 @@ def test_basic_scale_units(qtbot):
     ScaleUnits.uiClass = None
 
     fc = linearFlowchart(('scale_units', ScaleUnits))
-    node = fc.nodes()['scale_units']
+    _node = fc.nodes()['scale_units']
 
     x = np.arange(0, 5.0e-9, 1.0e-9)
     y = np.linspace(0, 1e9, 5)
@@ -23,10 +22,10 @@ def test_basic_scale_units(qtbot):
     x1d, y1d, z1d = xx.flatten(), yy.flatten(), zz.flatten()
     v1d = vv.flatten()
     data = DataDict(
-        x=dict(values=x1d, unit='V'),
-        y=dict(values=y1d, unit="A"),
-        z=dict(values=z1d, unit="Foobar"),
-        vals=dict(values=v1d, axes=['x', 'y', 'z'])
+        x={'values': x1d, 'unit': 'V'},
+        y={'values': y1d, 'unit': "A"},
+        z={'values': z1d, 'unit': "Foobar"},
+        vals={'values': v1d, 'axes': ['x', 'y', 'z']}
     )
     assert data.validate()
 

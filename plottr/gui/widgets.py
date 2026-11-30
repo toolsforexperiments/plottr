@@ -3,14 +3,16 @@ widgets.py
 
 Common GUI widgets that are re-used across plottr.
 """
-from typing import Union, List, Tuple, Optional, Sequence, Dict, Any, Type, Generic, TypeVar
+from collections.abc import Sequence
+from typing import Any, TypeVar
 
-from .tools import dictToTreeWidgetItems, dpiScalingFactor
-from plottr import QtGui, Flowchart, QtWidgets, Signal, Slot, PYSIDE6
+from plottr import PYSIDE6, Flowchart, QtGui, QtWidgets, Signal, Slot
 from plottr.node import Node, linearFlowchart
-from plottr.node.node import updateGuiQuietly, emitGuiUpdate
-from ..plot import PlotNode, PlotWidgetContainer, PlotWidget
+from plottr.node.node import emitGuiUpdate, updateGuiQuietly
+
 from .. import config_entry as getcfg
+from ..plot import PlotNode, PlotWidget, PlotWidgetContainer
+from .tools import dictToTreeWidgetItems, dpiScalingFactor
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -18,7 +20,7 @@ __license__ = 'MIT'
 ElementType = TypeVar("ElementType", bound=QtWidgets.QWidget)
 
 
-class FormLayoutWrapper(QtWidgets.QWidget, Generic[ElementType]):
+class FormLayoutWrapper[ElementType: QtWidgets.QWidget](QtWidgets.QWidget):
     """
     Simple wrapper widget for forms.
     Expects a list of tuples of the form (label, widget),
@@ -26,11 +28,11 @@ class FormLayoutWrapper(QtWidgets.QWidget, Generic[ElementType]):
     Labels have to be unique.
     """
 
-    def __init__(self, elements: List[Tuple[str, ElementType]],
-                 parent: Union[None, QtWidgets.QWidget] = None):
+    def __init__(self, elements: list[tuple[str, ElementType]],
+                 parent: None | QtWidgets.QWidget = None):
         super().__init__(parent)
 
-        self.elements: Dict[str, ElementType] = {}
+        self.elements: dict[str, ElementType] = {}
 
         layout = QtWidgets.QFormLayout()
         for lbl, widget in elements:
@@ -51,7 +53,7 @@ class MonitorIntervalInput(QtWidgets.QWidget):
 
     intervalChanged = Signal(float)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.spin = QtWidgets.QDoubleSpinBox()
@@ -78,9 +80,9 @@ class PlotWindow(QtWidgets.QMainWindow):
     #: Signal() -- emitted when the window is closed
     windowClosed = Signal()
 
-    def __init__(self, parent: Optional[QtWidgets.QMainWindow] = None,
-                 fc: Optional[Flowchart] = None,
-                 plotWidgetClass: Optional[Type[PlotWidget]] = None,
+    def __init__(self, parent: QtWidgets.QMainWindow | None = None,
+                 fc: Flowchart | None = None,
+                 plotWidgetClass: type[PlotWidget] | None = None,
                  **kw: Any):
         """
         Constructor for :class:`.PlotWindow`.
@@ -104,12 +106,12 @@ class PlotWindow(QtWidgets.QMainWindow):
         self.plotWidgetClass = plotWidgetClass
         self.plot = PlotWidgetContainer(parent=self)
         self.setCentralWidget(self.plot)
-        self.plotWidget: Optional[PlotWidget] = None
+        self.plotWidget: PlotWidget | None = None
 
         self.nodeToolBar = QtWidgets.QToolBar('Node control', self)
         self.addToolBar(self.nodeToolBar)
 
-        self.nodeWidgets: Dict[str, QtWidgets.QDockWidget] = {}
+        self.nodeWidgets: dict[str, QtWidgets.QDockWidget] = {}
         if fc is not None:
             self.addNodeWidgetsFromFlowchart(fc, **kw)
 
@@ -187,11 +189,11 @@ class PlotWindow(QtWidgets.QMainWindow):
         """
         exclude = tuple(exclude) + ('Input', 'Output')
 
-        opts = kwargs.get('widgetOptions', dict())
+        opts = kwargs.get('widgetOptions', {})
 
         for nodeName, node in fc.nodes().items():
             if nodeName not in exclude:
-                thisOpts = opts.get(nodeName, dict())
+                thisOpts = opts.get(nodeName, {})
                 self.addNodeWidget(node, **thisOpts)
 
             if nodeName == plotNode and makePlotWidget:
@@ -210,8 +212,8 @@ class PlotWindow(QtWidgets.QMainWindow):
         return event.accept()
 
 
-def makeFlowchartWithPlotWindow(nodes: List[Tuple[str, Type[Node]]], **kwargs: Any) \
-        -> Tuple[PlotWindow, Flowchart]:
+def makeFlowchartWithPlotWindow(nodes: list[tuple[str, type[Node]]], **kwargs: Any) \
+        -> tuple[PlotWindow, Flowchart]:
     nodes.append(('plot', PlotNode))
     fc = linearFlowchart(*nodes)
     win = PlotWindow(fc=fc, plotNode='plot', **kwargs)
@@ -220,13 +222,13 @@ def makeFlowchartWithPlotWindow(nodes: List[Tuple[str, Type[Node]]], **kwargs: A
 
 class SnapshotWidget(QtWidgets.QTreeWidget):
 
-    def __init__(self, parent: Optional[QtWidgets.QTreeWidget] = None):
+    def __init__(self, parent: QtWidgets.QTreeWidget | None = None):
         super().__init__(parent)
 
         self.setHeaderLabels(['Key', 'Value'])
         self.setColumnCount(2)
 
-    def loadSnapshot(self, snapshotDict : Optional[dict]) -> None:
+    def loadSnapshot(self, snapshotDict : dict | None) -> None:
         """
         Loads a qcodes DataSet snapshot in the tree view
         """
@@ -264,8 +266,8 @@ class Collapsible(QtWidgets.QWidget):
     """A wrapper that allow collapsing a widget."""
 
     def __init__(self, widget: QtWidgets.QWidget, title: str = '',
-                 parent: Optional[QtWidgets.QWidget] = None,
-                 expanding: bool = True, icon: Optional[QtGui.QIcon] = None) -> None:
+                 parent: QtWidgets.QWidget | None = None,
+                 expanding: bool = True, icon: QtGui.QIcon | None = None) -> None:
         """Constructor.
 
         :param widget: the widget we'd like to collapse.
@@ -345,7 +347,7 @@ class DimensionCombo(QtWidgets.QComboBox):
     #: emitted when the user selects a dimension.
     dimensionSelected = Signal(str)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
                  dimensionType: str = 'axes') -> None:
         """Constructor.
 
@@ -354,7 +356,7 @@ class DimensionCombo(QtWidgets.QComboBox):
         """
         super().__init__(parent)
 
-        self.node: Optional[Node] = None
+        self.node: Node | None = None
         self.dimensionType = dimensionType
 
         self.clear()
@@ -364,7 +366,7 @@ class DimensionCombo(QtWidgets.QComboBox):
 
         self.currentTextChanged.connect(self.signalDimensionSelection)
 
-    def connectNode(self, node: Optional[Node] = None) -> None:
+    def connectNode(self, node: Node | None = None) -> None:
         """Connect a node. will result in populating the combo box options
         based on dimensions available in the node data.
 
@@ -404,7 +406,7 @@ class DimensionSelector(FormLayoutWrapper):
 
     Contains a label and a :class:`.DimensionCombo`."""
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(
             parent=parent,
             elements=[('Dimension', DimensionCombo(dimensionType='all'))],
@@ -418,7 +420,7 @@ class DependentSelector(FormLayoutWrapper):
 
     Contains a label and a :class:`.DimensionCombo`."""
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(
             parent=parent,
             elements=[('Dependent', DimensionCombo(dimensionType='dependents'))],
@@ -432,7 +434,7 @@ class AxisSelector(FormLayoutWrapper):
 
     Contains a label and a :class:`.DimensionCombo`."""
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(
             parent=parent,
             elements=[('Axis', DimensionCombo(dimensionType='axes'))],
@@ -446,7 +448,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
     #: signal (List[str]) that is emitted when the selection is modified.
     dimensionSelectionMade = Signal(list)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
                  dimensionType: str = 'all') -> None:
         """Constructor.
 
@@ -455,7 +457,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
         """
         super().__init__(parent)
 
-        self.node: Optional[Node] = None
+        self.node: Node | None = None
         self.dimensionType = dimensionType
 
         if PYSIDE6:
@@ -464,7 +466,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
             self.setSelectionMode(self.MultiSelection)
         self.itemSelectionChanged.connect(self.emitSelection)
 
-    def setDimensions(self, dimensions: List[str]) -> None:
+    def setDimensions(self, dimensions: list[str]) -> None:
         """set the available dimensions.
 
         :param dimensions: list of dimension names.
@@ -472,7 +474,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
         self.clear()
         self.addItems(dimensions)
 
-    def getSelected(self) -> List[str]:
+    def getSelected(self) -> list[str]:
         """Get selected dimensions.
 
         :return: List of dimensions (as strings).
@@ -480,7 +482,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
         selectedItems = self.selectedItems()
         return [s.text() for s in selectedItems]
 
-    def setSelected(self, selected: List[str]) -> None:
+    def setSelected(self, selected: list[str]) -> None:
         """Set dimension selection.
 
         :param selected: List of dimensions to be selected.
@@ -496,7 +498,7 @@ class MultiDimensionSelector(QtWidgets.QListWidget):
     def emitSelection(self) -> None:
         self.dimensionSelectionMade.emit(self.getSelected())
 
-    def connectNode(self, node: Optional[Node] = None) -> None:
+    def connectNode(self, node: Node | None = None) -> None:
         """Connect a node. Will result in populating the available options
         based on dimensions available in the node data.
 

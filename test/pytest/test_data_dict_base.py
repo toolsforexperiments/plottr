@@ -1,19 +1,25 @@
-import pytest
 import numpy as np
+import pytest
 
-from plottr.data.datadict import DataDict, DataDictBase, str2dd, datasets_are_equal, datadict_to_meshgrid
-from plottr.data.datadict import combine_datadicts
+from plottr.data.datadict import (
+    DataDict,
+    DataDictBase,
+    combine_datadicts,
+    datadict_to_meshgrid,
+    datasets_are_equal,
+    str2dd,
+)
 
 
 def test_get_data():
     """Test basic accessing of data."""
 
     dd = DataDictBase(
-        x=dict(values=[1, 2, 3]),
-        y=dict(values=[1, 2, 3], axes=['x']),
-        a=dict(values=[4, 5, 6], axes=[]),
-        b=dict(values=[5, 6, 7], axes=[]),
-        c=dict(values=[6, 7, 8], axes=['b', 'a']),
+        x={'values': [1, 2, 3]},
+        y={'values': [1, 2, 3], 'axes': ['x']},
+        a={'values': [4, 5, 6], 'axes': []},
+        b={'values': [5, 6, 7], 'axes': []},
+        c={'values': [6, 7, 8], 'axes': ['b', 'a']},
     )
 
     assert set(dd.dependents()) == {'y', 'c'}
@@ -26,17 +32,17 @@ def test_meta():
     """Test accessing meta information."""
 
     dd = DataDict(
-        x=dict(
-            values=[1, 2, 3],
-            __meta1__='abc',
-            __meta2__='def',
-        ),
-        y=dict(
-            values=[1, 2, 3],
-            axes=['x'],
-            __meta3__='123',
-            __meta4__=None,
-        ),
+        x={
+            'values': [1, 2, 3],
+            '__meta1__': 'abc',
+            '__meta2__': 'def',
+        },
+        y={
+            'values': [1, 2, 3],
+            'axes': ['x'],
+            '__meta3__': '123',
+            '__meta4__': None,
+        },
         __info__=lambda x: 0,
         __more_info__=object,
     )
@@ -70,7 +76,7 @@ def test_meta():
     dd.clear_meta('x')
     assert dd.validate()
     x_nmeta = 0
-    for k, _ in dd['x'].items():
+    for k in dd['x']:
         if k[:2] == '__' and k[-2:] == '__':
             x_nmeta += 1
     assert x_nmeta == 0
@@ -79,13 +85,13 @@ def test_meta():
     assert dd.validate()
 
     nmeta = 0
-    for k, _ in dd.items():
+    for k in dd:
         if k[:2] == '__' and k[-2:] == '__':
             nmeta += 1
     assert nmeta == 0
 
     for d, v in dd.data_items():
-        for k, _ in dd[d].items():
+        for k in dd[d]:
             if k[:2] == '__' and k[-2:] == '__':
                 nmeta += 1
         assert nmeta == 0
@@ -99,16 +105,16 @@ def test_structure():
     """Test if structure is reported correctly."""
 
     dd = DataDictBase(
-        x=dict(values=[1, 2, 3, 1]),
-        y=dict(values=[1, 2, 3, 1]),
-        z=dict(values=[0, 0, 0, 0], axes=['x', 'y']),
+        x={'values': [1, 2, 3, 1]},
+        y={'values': [1, 2, 3, 1]},
+        z={'values': [0, 0, 0, 0], 'axes': ['x', 'y']},
         __info__='some info',
     )
 
     dd2 = DataDictBase(
-        x=dict(values=[2, 3, 4]),
-        y=dict(values=[10, 20, 30]),
-        z=dict(values=[-1, -3, -5], axes=['x', 'y']),
+        x={'values': [2, 3, 4]},
+        y={'values': [10, 20, 30]},
+        z={'values': [-1, -3, -5], 'axes': ['x', 'y']},
         __otherinfo__=0,
     )
 
@@ -129,13 +135,13 @@ def test_validation():
 
     with pytest.raises(ValueError):
         dd = DataDict(
-            y=dict(values=[0], axes=['x'])
+            y={'values': [0], 'axes': ['x']}
         )
         dd.validate()
 
     dd = DataDict(
-        x=dict(values=[0]),
-        y=dict(values=[0], axes=['x']),
+        x={'values': [0]},
+        y={'values': [0], 'axes': ['x']},
     )
     assert dd.validate()
 
@@ -143,9 +149,9 @@ def test_validation():
 def test_sanitizing():
     """Test cleaning up of datasets."""
     dd = DataDictBase(
-        x=dict(values=[0]),
-        y=dict(values=[0]),
-        z=dict(values=[0], axes=['y']),
+        x={'values': [0]},
+        y={'values': [0]},
+        z={'values': [0], 'axes': ['y']},
     )
 
     dd = dd.sanitize()
@@ -157,10 +163,10 @@ def test_sanitizing():
 def test_reorder():
     """Test reordering and transposing axes."""
     dd = DataDictBase(
-        a=dict(values=[4, 5, 6], axes=[]),
-        b=dict(values=[5, 6, 7], axes=[]),
-        c=dict(values=[6, 7, 8], axes=[]),
-        d=dict(values=[0, 0, 0], axes=['a', 'b', 'c'])
+        a={'values': [4, 5, 6], 'axes': []},
+        b={'values': [5, 6, 7], 'axes': []},
+        c={'values': [6, 7, 8], 'axes': []},
+        d={'values': [0, 0, 0], 'axes': ['a', 'b', 'c']}
     )
 
     assert dd.axes('d') == ['a', 'b', 'c']
@@ -176,17 +182,17 @@ def test_shapes():
     """Test correct retrieval of shapes, incl nested shapes."""
 
     dd = DataDict(
-        x=dict(
-            values=[1, 2, 3],
-        ),
-        y=dict(
-            values=[1, 2, 3],
-            axes=['x'],
-        ),
-        z=dict(
-            values=[[0, 0], [1, 1], [2, 2]],
-            axes=['x'],
-        ),
+        x={
+            'values': [1, 2, 3],
+        },
+        y={
+            'values': [1, 2, 3],
+            'axes': ['x'],
+        },
+        z={
+            'values': [[0, 0], [1, 1], [2, 2]],
+            'axes': ['x'],
+        },
     )
 
     assert dd.validate()
@@ -203,101 +209,101 @@ def test_combine_ddicts():
     # first case: two ddicts with different independents and shared axes.
     # should work. probably the most common use case.
     dd1 = DataDict(
-        x=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z1=dict(
-            values=np.array([1, 2, 3]),
-            axes=['x', 'y'],
-        )
+        x={
+            'values': np.array([1, 2, 3]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z1={
+            'values': np.array([1, 2, 3]),
+            'axes': ['x', 'y'],
+        }
     )
     dd1.validate()
 
     dd2 = DataDict(
-        x=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z2=dict(
-            values=np.array([3, 2, 1]),
-            axes=['x', 'y'],
-        )
+        x={
+            'values': np.array([1, 2, 3]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z2={
+            'values': np.array([3, 2, 1]),
+            'axes': ['x', 'y'],
+        }
     )
     dd2.validate()
 
     combined_dd = combine_datadicts(dd1, dd2)
     expected_dd = DataDict(
-        x=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z1=dict(
-            values=np.array([1, 2, 3]),
-            axes=['x', 'y'],
-        ),
-        z2=dict(
-            values=np.array([3, 2, 1]),
-            axes=['x', 'y'],
-        ),
+        x={
+            'values': np.array([1, 2, 3]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z1={
+            'values': np.array([1, 2, 3]),
+            'axes': ['x', 'y'],
+        },
+        z2={
+            'values': np.array([3, 2, 1]),
+            'axes': ['x', 'y'],
+        },
     )
     expected_dd.validate()
     assert combined_dd == expected_dd
 
     # second case: two ddicts with a conflict in an axis
     dd1 = DataDict(
-        x=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z1=dict(
-            values=np.array([1, 2, 3]),
-            axes=['x', 'y'],
-        )
+        x={
+            'values': np.array([1, 2, 3]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z1={
+            'values': np.array([1, 2, 3]),
+            'axes': ['x', 'y'],
+        }
     )
     dd1.validate()
 
     dd2 = DataDict(
-        x=dict(
-            values=np.array([1, 2, 4]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z2=dict(
-            values=np.array([3, 2, 1]),
-            axes=['x', 'y'],
-        )
+        x={
+            'values': np.array([1, 2, 4]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z2={
+            'values': np.array([3, 2, 1]),
+            'axes': ['x', 'y'],
+        }
     )
     dd2.validate()
 
     combined_dd = combine_datadicts(dd1, dd2)
     expected_dd = DataDict(
-        x=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        y=dict(
-            values=np.array([1, 2, 3]),
-        ),
-        z1=dict(
-            values=np.array([1, 2, 3]),
-            axes=['x', 'y'],
-        ),
-        x_0=dict(
-            values=np.array([1, 2, 4]),
-        ),
-        z2=dict(
-            values=np.array([3, 2, 1]),
-            axes=['x_0', 'y'],
-        )
+        x={
+            'values': np.array([1, 2, 3]),
+        },
+        y={
+            'values': np.array([1, 2, 3]),
+        },
+        z1={
+            'values': np.array([1, 2, 3]),
+            'axes': ['x', 'y'],
+        },
+        x_0={
+            'values': np.array([1, 2, 4]),
+        },
+        z2={
+            'values': np.array([3, 2, 1]),
+            'axes': ['x_0', 'y'],
+        }
     )
     expected_dd.validate()
     assert combined_dd == expected_dd
@@ -306,19 +312,19 @@ def test_combine_ddicts():
     x = np.array([1, 2, 3])
     y = np.array([1, 2, 3])
     z = np.arange(3)
-    dd1 = DataDict(x=dict(values=x),
-                   y=dict(values=y),
-                   z=dict(values=z, axes=['x', 'y']))
+    dd1 = DataDict(x={'values': x},
+                   y={'values': y},
+                   z={'values': z, 'axes': ['x', 'y']})
     dd1.validate()
     dd2 = dd1.copy()
     dd2['z']['values'] = z[::-1]
     dd2.validate()
 
     combined_dd = combine_datadicts(dd1, dd2)
-    expected_dd = DataDict(x=dict(values=x),
-                           y=dict(values=y),
-                           z=dict(values=z, axes=['x', 'y']),
-                           z_0=dict(values=z[::-1], axes=['x', 'y']))
+    expected_dd = DataDict(x={'values': x},
+                           y={'values': y},
+                           z={'values': z, 'axes': ['x', 'y']},
+                           z_0={'values': z[::-1], 'axes': ['x', 'y']})
     assert combined_dd == expected_dd
 
 
@@ -327,7 +333,7 @@ def test_creation_from_string():
     str_ok_1 = "z(x,y)"
     dd = str2dd(str_ok_1)
     assert dd.validate()
-    assert set(list(dd.keys())) == {'x', 'y', 'z'}
+    assert set(dd.keys()) == {'x', 'y', 'z'}
     assert dd.axes('z') == ['x', 'y']
     assert dd.axes('x') == []
 
@@ -360,8 +366,8 @@ def test_creation_from_string():
 def test_equality():
     """test whether direct comparison of datasets is working."""
     dd1 = DataDict(
-        x=dict(values=np.arange(5), unit='A'),
-        y=dict(values=np.arange(5)**2, axes=['x']),
+        x={'values': np.arange(5), 'unit': 'A'},
+        y={'values': np.arange(5)**2, 'axes': ['x']},
     )
     assert dd1.validate()
     dd1.add_meta('some_info', 'some_value')
@@ -372,7 +378,7 @@ def test_equality():
     dd2 = dd1.copy()
     dd2.delete_meta('some_info')
     assert not datasets_are_equal(dd1, dd2)
-    assert not dd1 == dd2
+    assert dd1 != dd2
     assert datasets_are_equal(dd1, dd2, ignore_meta=True)
 
     dd2 = dd1.copy()
@@ -390,10 +396,10 @@ def test_equality():
     assert not datasets_are_equal(dd1, dd2)
 
     dd2 = dd1.copy()
-    dd2['w'] = dict(values=np.arange(5), unit='C')
+    dd2['w'] = {'values': np.arange(5), 'unit': 'C'}
     dd2['y']['axes'] = ['w', 'x']
     assert not datasets_are_equal(dd1, dd2)
 
-    assert not dd1 == 'abc'
+    assert dd1 != 'abc'
 
 

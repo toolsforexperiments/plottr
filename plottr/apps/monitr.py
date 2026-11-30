@@ -1,55 +1,72 @@
 """plottr.monitr -- a GUI tool for monitoring data files."""
 
-import sys
-import os
 import argparse
-import time
+import json
 
 # Uncomment the next 2 lines if the app suddenly crash with no error.
 # import cgitb
 # cgitb.enable(format = 'text')
-
 import logging
-import re
+import os
 import pprint
-import json
+import re
+import sys
+import time
+from collections.abc import Generator, Sequence
 from enum import Enum, auto
-from pathlib import Path
-from typing import (
-    List,
-    Optional,
-    Dict,
-    Any,
-    Union,
-    Generator,
-    Tuple,
-    Sequence,
-    cast,
-)
 from functools import partial
 from itertools import cycle
+from pathlib import Path
+from typing import (
+    Any,
+    ClassVar,
+    Optional,
+    cast,
+)
 
 from watchdog.events import FileSystemEvent, FileSystemMovedEvent
 
-from .. import QtCore, QtWidgets, Signal, Slot, QtGui, plottrPath, QAction, QActionGroup, enableEventLoopGarbageCollection
+from .. import (
+    QAction,
+    QActionGroup,
+    QtCore,
+    QtGui,
+    QtWidgets,
+    Signal,
+    Slot,
+    enableEventLoopGarbageCollection,
+    plottrPath,
+)
 from .. import config_entry as getcfg
-from ..plot.mpl.autoplot import AutoPlot as MPLAutoPlot
-from ..plot.pyqtgraph.autoplot import AutoPlot as PGAutoPlot
-from ..data.datadict_storage import datadict_from_hdf5
-from ..data.datadict import DataDict
 from ..apps.watchdog_classes import WatcherClient
+from ..data.datadict import DataDict
+from ..data.datadict_storage import datadict_from_hdf5
 from ..gui.widgets import Collapsible
-from .json_viewer import JsonModel, JsonTreeView
 from ..icons import (
-    get_starIcon as get_star_icon,
-    get_trashIcon as get_trash_icon,
     get_completeIcon as get_complete_icon,
-    get_interruptedIcon as get_interrupted_icon,
+)
+from ..icons import (
     get_imageIcon as get_img_icon,
+)
+from ..icons import (
+    get_interruptedIcon as get_interrupted_icon,
+)
+from ..icons import (
     get_jsonIcon as get_json_icon,
+)
+from ..icons import (
     get_mdIcon as get_md_icon,
 )
+from ..icons import (
+    get_starIcon as get_star_icon,
+)
+from ..icons import (
+    get_trashIcon as get_trash_icon,
+)
+from ..plot.mpl.autoplot import AutoPlot as MPLAutoPlot
+from ..plot.pyqtgraph.autoplot import AutoPlot as PGAutoPlot
 from .appmanager import AppManager
+from .json_viewer import JsonModel, JsonTreeView
 
 TIMESTRFORMAT = "%Y-%m-%dT%H%M%S"
 
@@ -68,14 +85,11 @@ def html_color_generator() -> Generator[str, None, None]:
     Generator that cycles through string colors for use in html code.
     """
     colors = ["red", "blue", "green", "purple", "orange", "brown", "magenta"]
-    for color in cycle(colors):
-        yield color
+    yield from cycle(colors)
 
 
 def is_file_lock(path: Path) -> bool:
-    if path.name[0] == "~" and path.suffix == ".lock":
-        return True
-    return False
+    return bool(path.name[0] == "~" and path.suffix == ".lock")
 
 
 def _is_relative_to(path1: Path, path2: Path) -> bool:
@@ -105,7 +119,7 @@ class ContentType(Enum):
     unknown = auto()
 
     @classmethod
-    def sort(cls, file: Optional[Union[str, Path]] = None) -> "ContentType":
+    def sort(cls, file: str | Path | None = None) -> "ContentType":
         """
         Classifies a file type.
 
@@ -151,10 +165,10 @@ class ContentType(Enum):
 
 
 class SupportedDataTypes:
-    valid_types = [".ddh5", ".md", ".json", ".py"]
+    valid_types: ClassVar[list[str]] = [".ddh5", ".md", ".json", ".py"]
 
     @classmethod
-    def check_valid_data(cls, file_names: Sequence[Union[str, Path]]) -> bool:
+    def check_valid_data(cls, file_names: Sequence[str | Path]) -> bool:
         """
         Function that validates files. Checks if any of the files in file_names passes a regex check with the
         valid_types. If True, a file that marks a dataset is present in file_names
@@ -182,11 +196,11 @@ class Item(QtGui.QStandardItem):
         as key, and the ContentType as value.
     """
 
-    def __init__(self, path: Path, files: Dict[Path, ContentType] = {}):
+    def __init__(self, path: Path, files: dict[Path, ContentType] | None = None):
         super().__init__()
         self.path = path
         self.files = {}
-        self.tags: List[str] = []
+        self.tags: list[str] = []
         self.tags_widget = ItemTagLabel(self.tags)
         self.star = False
         self.trash = False
@@ -266,7 +280,7 @@ class Item(QtGui.QStandardItem):
                         f"Folder is already trash. Please do not add both __trash__ and __star__ tags in the same folder. "
                         f" \n {path} was deleted "
                     )
-                    error_msg.setWindowTitle(f"Deleting __star__.tag")
+                    error_msg.setWindowTitle("Deleting __star__.tag")
                     error_msg.exec()
                     return
                 else:
@@ -282,7 +296,7 @@ class Item(QtGui.QStandardItem):
                         f"Folder is already star. Please do not add both __trash__ and __star__ tags in the same folder. "
                         f" \n {path} was deleted "
                     )
-                    error_msg.setWindowTitle(f"Deleting __trash__.tag")
+                    error_msg.setWindowTitle("Deleting __trash__.tag")
                     error_msg.exec()
                     return
                 else:
@@ -298,7 +312,7 @@ class Item(QtGui.QStandardItem):
                         f"Folder is already tagged as interrupted. Please do not add both __complete__ and __interrupted__ tags in the same folder.\n"
                         f"{path} was deleted."
                     )
-                    error_msg.setWindowTitle(f"Deleting __complete__.tag")
+                    error_msg.setWindowTitle("Deleting __complete__.tag")
                     error_msg.exec()
                     return
                 else:
@@ -314,7 +328,7 @@ class Item(QtGui.QStandardItem):
                         f"Folder is already tagged as complete. Please do not add both __complete__ and __interrupted__ tags in the same folder.\n"
                         f"{path} was deleted."
                     )
-                    error_msg.setWindowTitle(f"Deleting __interrupted__.tag")
+                    error_msg.setWindowTitle("Deleting __interrupted__.tag")
                     error_msg.exec()
                     return
                 else:
@@ -366,7 +380,7 @@ class Item(QtGui.QStandardItem):
         Checks if this item also needs to be deleted when deleting a children.
         """
         super().removeRow(row)
-        files = [file for file in self.files.keys()]
+        files = [file for file in self.files]
         if not self.hasChildren() and not SupportedDataTypes.check_valid_data(files):
             parent = self.parent()
             if parent is None:
@@ -441,7 +455,7 @@ class FileModel(QtGui.QStandardItemModel):
         monitor_path: str,
         rows: int,
         columns: int,
-        parent: Optional[Any] = None,
+        parent: Any | None = None,
         watcher_on: bool = True,
     ):
         super().__init__(rows, columns, parent=parent)
@@ -450,8 +464,8 @@ class FileModel(QtGui.QStandardItemModel):
         self.currently_selected_folder: None | Path = None
 
         # The main dictionary has all the datasets (folders) Path as keys, with the actual item as its value.
-        self.main_dictionary: Dict[Path, Item] = {}
-        self.tags_dict: Dict[str, int] = {}
+        self.main_dictionary: dict[Path, Item] = {}
+        self.tags_dict: dict[str, int] = {}
         self.tags_model = QtGui.QStandardItemModel()
         self.tags_model.dataChanged.connect(self.on_checked_tag_change)
         first_tag_item = QtGui.QStandardItem("Tag Filter")
@@ -459,13 +473,13 @@ class FileModel(QtGui.QStandardItemModel):
         self.tags_model.insertRow(0, first_tag_item)
         self.load_data()
 
-        self.modified_exceptions: List[Path] = []
+        self.modified_exceptions: list[Path] = []
 
         self.itemChanged.connect(self.on_renaming_file)
 
         if watcher_on:
             # Watcher setup with connected signals.
-            self.watcher_thread: Optional[QtCore.QThread] = QtCore.QThread(parent=self)
+            self.watcher_thread: QtCore.QThread | None = QtCore.QThread(parent=self)
             self.watcher = WatcherClient(self.monitor_path)
             self.watcher.moveToThread(self.watcher_thread)
             self.watcher_thread.started.connect(self.watcher.run)
@@ -479,7 +493,7 @@ class FileModel(QtGui.QStandardItemModel):
             self.watcher_thread.start()
 
     @Slot()
-    def on_renaming_file(self, item: Optional[Item] = None) -> None:
+    def on_renaming_file(self, item: Item | None = None) -> None:
         """
         Triggered every time an item changes.
 
@@ -500,7 +514,7 @@ class FileModel(QtGui.QStandardItemModel):
             try:
                 target = p.parent.joinpath(new_name)
                 p.rename(target)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- Report all rename failures through the existing error dialog.
                 item.setText(p.name)
                 error_message = QtWidgets.QMessageBox()
                 error_message.setText(f"{e}")
@@ -544,8 +558,8 @@ class FileModel(QtGui.QStandardItemModel):
             self.sort_and_add_item(folder_path, files_dict)
 
     def sort_and_add_item(
-        self, folder_path: Path, files_dict: Optional[Dict] = None
-    ) -> Optional[bool]:
+        self, folder_path: Path, files_dict: dict | None = None
+    ) -> bool | None:
         """
         Adds one or more items into the model. New parent items are created if required.
 
@@ -564,7 +578,7 @@ class FileModel(QtGui.QStandardItemModel):
                 )
             else:
                 LOGGER.warning(
-                    f"Files have been found in the monitoring folder, please remove them"
+                    "Files have been found in the monitoring folder, please remove them"
                 )
             return False
 
@@ -644,43 +658,44 @@ class FileModel(QtGui.QStandardItemModel):
 
         path = Path(str(event.src_path))
         # If a folder is created, it will be added when a data file will be created.
-        if not path.is_dir() and not any(part.startswith(".") for part in path.parts):
-            # If the file created is a lock, we ignore it.
-            if not is_file_lock(path):
-                # Every folder that is currently in the tree will be in the main dictionary.
-                if path.parent in self.main_dictionary:
-                    parent = self.main_dictionary[path.parent]
-                    if path not in parent.files:
-                        parent.add_file(path)
-                        if (
-                            self.currently_selected_folder is not None
-                            and _is_relative_to(
-                                parent.path, self.currently_selected_folder
-                            )
-                        ):
-                            self.update_me.emit(parent.path)
+        # Ignore lock files and hidden paths.
+        if (
+            not path.is_dir()
+            and not any(part.startswith(".") for part in path.parts)
+            and not is_file_lock(path)
+        ):
+            # Every folder that is currently in the tree will be in the main dictionary.
+            if path.parent in self.main_dictionary:
+                parent = self.main_dictionary[path.parent]
+                if path not in parent.files:
+                    parent.add_file(path)
+                    if (
+                        self.currently_selected_folder is not None
+                        and _is_relative_to(
+                            parent.path, self.currently_selected_folder
+                        )
+                    ):
+                        self.update_me.emit(parent.path)
 
-                # If the parent of the file does not exist, we first need to check that file is valid data.
-                elif SupportedDataTypes.check_valid_data([path]):
-                    new_files_dict = {
-                        file: ContentType.sort(file)
-                        for file in path.parent.iterdir()
-                        if str(file.suffix) != ""
-                    }
+            # If the parent of the file does not exist, we first need to check that file is valid data.
+            elif SupportedDataTypes.check_valid_data([path]):
+                new_files_dict = {
+                    file: ContentType.sort(file)
+                    for file in path.parent.iterdir()
+                    if str(file.suffix) != ""
+                }
 
-                    # If sort_and_add_item returns false, it means that it could not add an item because it was
-                    # triggered for files in the monitoring directory.
-                    added_status = self.sort_and_add_item(path.parent, new_files_dict)
-                    if added_status is None:
-                        item = self.main_dictionary[path.parent]
-                        # Send signal indicating that current folder requires update
-                        if (
-                            self.currently_selected_folder is not None
-                            and _is_relative_to(
-                                item.path, self.currently_selected_folder
-                            )
-                        ):
-                            self.update_me.emit(item.path)
+                # Files in the monitoring directory cannot become dataset items.
+                added_status = self.sort_and_add_item(path.parent, new_files_dict)
+                if added_status is None:
+                    item = self.main_dictionary[path.parent]
+                    if (
+                        self.currently_selected_folder is not None
+                        and _is_relative_to(
+                            item.path, self.currently_selected_folder
+                        )
+                    ):
+                        self.update_me.emit(item.path)
 
     @Slot(FileSystemEvent)
     def on_file_deleted(self, event: FileSystemEvent) -> None:
@@ -704,40 +719,31 @@ class FileModel(QtGui.QStandardItemModel):
             else:
                 item.parent().removeRow(item.row())
 
-        else:
-            if path.parent in self.main_dictionary:
-                # If the file created is a lock, we ignore it.
-                if not is_file_lock(path):
-                    parent = self.main_dictionary[path.parent]
-                    if path in parent.files:
-                        # Checks if the file is a data file.
-                        if SupportedDataTypes.check_valid_data([path]):
-                            # Check if there are other data files remaining in the directory.
-                            all_folder_files = [file for file in parent.path.iterdir()]
-
-                            # Checks if the folder itself needs to be deleted or only the file
-                            if (
-                                SupportedDataTypes.check_valid_data(all_folder_files)
-                                or parent.hasChildren()
-                            ):
-                                parent.delete_file(path)
-                            else:
-                                # If the parent needs to be deleted, removes it from the correct widget.
-                                if parent.parent() is None:
-                                    self.removeRow(parent.row())
-                                else:
-                                    parent.parent().removeRow(parent.row())
-                                del self.main_dictionary[parent.path]
-                        else:
-                            parent.delete_file(path)
-                    # Send signal indicating that current folder requires update.
-                    if self.currently_selected_folder is not None and _is_relative_to(
-                        parent.path, self.currently_selected_folder
+        elif path.parent in self.main_dictionary and not is_file_lock(path):
+            parent = self.main_dictionary[path.parent]
+            if path in parent.files:
+                if SupportedDataTypes.check_valid_data([path]):
+                    all_folder_files = [file for file in parent.path.iterdir()]
+                    if (
+                        SupportedDataTypes.check_valid_data(all_folder_files)
+                        or parent.hasChildren()
                     ):
-                        # Checks if the folder still exists. If the user has the folder that is getting deleted at that
-                        # moment, no update should happen.
-                        if self.currently_selected_folder.is_dir():
-                            self.update_me.emit(parent.path)
+                        parent.delete_file(path)
+                    else:
+                        if parent.parent() is None:
+                            self.removeRow(parent.row())
+                        else:
+                            parent.parent().removeRow(parent.row())
+                        del self.main_dictionary[parent.path]
+                else:
+                    parent.delete_file(path)
+            # A deleted selected folder must not trigger an update.
+            if (
+                self.currently_selected_folder is not None
+                and _is_relative_to(parent.path, self.currently_selected_folder)
+                and self.currently_selected_folder.is_dir()
+            ):
+                self.update_me.emit(parent.path)
 
     def _delete_all_children_from_main_dictionary(self, item: Item) -> None:
         """
@@ -748,7 +754,7 @@ class FileModel(QtGui.QStandardItemModel):
         path = item.path
         children_folders = [
             key
-            for key in self.main_dictionary.keys()
+            for key in self.main_dictionary
             if _is_relative_to(key, path) and key != path
         ]
         for child in children_folders:
@@ -824,7 +830,7 @@ class FileModel(QtGui.QStandardItemModel):
                     parent.files[dest_path] = ContentType.sort(dest_path)
 
                     # Checks if there are other data files in the parent.
-                    parent_files = [key for key in parent.files.keys()]
+                    parent_files = [key for key in parent.files]
                     if (
                         not SupportedDataTypes.check_valid_data(parent_files)
                         and not parent.hasChildren()
@@ -847,7 +853,7 @@ class FileModel(QtGui.QStandardItemModel):
             else:
                 # If a file is changing to a lock file, we ignore the update.
                 if is_file_lock(dest_path):
-                    return None
+                    return
 
                 # Find the parent.
                 parent = None
@@ -879,7 +885,7 @@ class FileModel(QtGui.QStandardItemModel):
 
     def check_all_files_are_valid(
         self, item: Item, first_path: Path
-    ) -> Tuple[bool, Path]:
+    ) -> tuple[bool, Path]:
         """
         Checks that all the files inside of the item have a valid path. This is used when changing the name of currently
         selected folders to see if an update to change the folders should be triggered or not.
@@ -889,7 +895,7 @@ class FileModel(QtGui.QStandardItemModel):
             of knowing what the original path was.
         :return: Returns a tuple composed of a bool indicating if it passed or not the check and the first_path.
         """
-        for file in item.files.keys():
+        for file in item.files:
             if not _is_relative_to(file, first_path):
                 return False, first_path
 
@@ -913,27 +919,20 @@ class FileModel(QtGui.QStandardItemModel):
 
         path = Path(str(event.src_path))
 
-        if path.parent in self.main_dictionary:
-            # If the file created is a lock, we ignore it.
-            if not is_file_lock(path):
-                parent = self.main_dictionary[path.parent]
-                # If the folder is not currently being selected I don't care about modifications.
-                if self.currently_selected_folder is not None and _is_relative_to(
-                    parent.path, self.currently_selected_folder
-                ):
-                    # If im expecting this update, ignore it.
-                    if path in self.modified_exceptions:
-                        self.modified_exceptions.remove(path)
-                        return
+        if path.parent in self.main_dictionary and not is_file_lock(path):
+            parent = self.main_dictionary[path.parent]
+            if self.currently_selected_folder is not None and _is_relative_to(
+                parent.path, self.currently_selected_folder
+            ):
+                if path in self.modified_exceptions:
+                    self.modified_exceptions.remove(path)
+                    return
 
-                    # TODO: Test if this an appropriate solution.
-                    # The file monitoring for network drives in linux seems to miss the creation event,
-                    # but it does not miss the file modified event.
-                    self.on_file_created(event)
+                # Network drives can deliver modification without a creation event.
+                self.on_file_created(event)
 
-                    if ContentType.sort(path) == ContentType.data:
-                        # print(f'triggering update data')
-                        self.update_data.emit(path)
+                if ContentType.sort(path) == ContentType.data:
+                    self.update_data.emit(path)
 
     @Slot(FileSystemEvent)
     def on_file_closed(self, event: FileSystemEvent) -> None:
@@ -941,7 +940,6 @@ class FileModel(QtGui.QStandardItemModel):
         Gets triggered everytime a file is closed
         """
         # LOGGER.debug(f'file closed: {event}')
-        pass
 
     def delete_root_item(self, row: int, path: Path) -> None:
         """
@@ -963,15 +961,15 @@ class FileModel(QtGui.QStandardItemModel):
         self.currently_selected_folder = path
 
     def _get_all_files_of_item(
-        self, item: Item, partial_list: List[Path] = []
-    ) -> List[Path]:
+        self, item: Item, partial_list: list[Path] | None = None
+    ) -> list[Path]:
         """
         Recursively gets a list of all the files that are in item and all of its children.
 
         :param item: The item you want the list of files in it and its children from.
         :param partial_list: Currently filled list. Leave empty for the first item.
         """
-        partial_list = partial_list + [file for file in item.files.keys()]
+        partial_list = (partial_list if partial_list is not None else []) + list(item.files)
         if item.hasChildren():
             for i in range(item.rowCount()):
                 child = item.child(i, 0)
@@ -1033,7 +1031,7 @@ class FileModel(QtGui.QStandardItemModel):
         """
         Currently nothing happens. This is not yet implemented
         """
-        item = self.itemFromIndex(item_index)
+        _item = self.itemFromIndex(item_index)
 
     def item_files_changed(self, item: Item) -> None:
         """
@@ -1089,7 +1087,7 @@ class FileModel(QtGui.QStandardItemModel):
                     self.tags_model.removeRow(tag_item[0].row())
                     self.tag_deleted_signal.emit(tag)
 
-    def currently_selected_tags(self) -> List[str]:
+    def currently_selected_tags(self) -> list[str]:
         return [
             self.tags_model.item(i, 0).text()
             for i in range(self.tags_model.rowCount())
@@ -1119,7 +1117,7 @@ class SortFilterProxyModel(QtCore.QSortFilterProxyModel):
     # Signal() -- Emitted when the filtering has finished.
     filter_finished = Signal()
 
-    def __init__(self, parent: Optional[QtCore.QObject] = None):
+    def __init__(self, parent: QtCore.QObject | None = None):
         """
         QSortFilterProxyModel with our custom filtering and stars and trash. Should only be used with FileModel.
         """
@@ -1127,7 +1125,7 @@ class SortFilterProxyModel(QtCore.QSortFilterProxyModel):
 
         self.star_status = False
         self.trash_status = False
-        self.allowed_items: List[QtGui.QStandardItem] = []
+        self.allowed_items: list[QtGui.QStandardItem] = []
 
     def setSourceModel(self, sourceModel: QtCore.QAbstractItemModel) -> None:
         """
@@ -1139,7 +1137,7 @@ class SortFilterProxyModel(QtCore.QSortFilterProxyModel):
 
     def filter_requested(
         self,
-        allowed_items: List[QtGui.QStandardItem],
+        allowed_items: list[QtGui.QStandardItem],
         star_status: bool,
         trash_status: bool,
     ) -> None:
@@ -1224,7 +1222,7 @@ class FileTreeView(QtWidgets.QTreeView):
     #:  - The index of the currently selected item.
     item_path_copied = Signal(QtCore.QModelIndex)
 
-    def __init__(self, proxy_model: SortFilterProxyModel, parent: Optional[Any] = None):
+    def __init__(self, proxy_model: SortFilterProxyModel, parent: Any | None = None):
         """
         The TreeView used in the FileExplorer widget.
         """
@@ -1234,7 +1232,7 @@ class FileTreeView(QtWidgets.QTreeView):
         model = proxy_model.sourceModel()
         assert isinstance(model, FileModel)
         self.model_ = model
-        self.collapsed_state: Dict[QtCore.QPersistentModelIndex, bool] = {}
+        self.collapsed_state: dict[QtCore.QPersistentModelIndex, bool] = {}
         self.star_text = "star"
         self.un_star_text = "un-star"
         self.trash_text = "trash"
@@ -1245,8 +1243,8 @@ class FileTreeView(QtWidgets.QTreeView):
         self.star_action = QAction("star")
         self.trash_action = QAction("trash")
         self.delete_action = QAction("delete")
-        self.tag_actions: Dict[str, QAction] = {}
-        for tag in self.model_.tags_dict.keys():
+        self.tag_actions: dict[str, QAction] = {}
+        for tag in self.model_.tags_dict:
             if tag not in self.tag_actions:
                 self.tag_actions[tag] = QAction(str(tag))
 
@@ -1359,7 +1357,7 @@ class FileTreeView(QtWidgets.QTreeView):
         self.context_menu.exec(self.mapToGlobal(pos))
 
     @Slot(object)
-    def on_adjust_column_width(self, item: Optional[Item] = None) -> None:
+    def on_adjust_column_width(self, item: Item | None = None) -> None:
         """
         Gets called when the model changed the icon of an item. When changing an item icons that has the tag widget
         displaying tags, the icon would be superimposed with the widget, moving the column_width by 1 pixel and
@@ -1410,7 +1408,7 @@ class FileTreeView(QtWidgets.QTreeView):
         """
         self.selection_changed.emit(current, previous)
 
-    def create_collapsed_state(self, incoming_item: Optional[Item] = None) -> None:
+    def create_collapsed_state(self, incoming_item: Item | None = None) -> None:
         """
         Updates the self.collapsed_state dictionary with the currently shown items.
         Gets called recursively to update all items.
@@ -1475,7 +1473,7 @@ class FilterWorker(QtCore.QObject):
         star_status: bool,
         trash_status: bool,
         filter: str,
-        tag_filter: List[str] = [],
+        tag_filter: list[str] | None = None,
     ) -> None:
         filter_dict = self.filter_items(
             model, star_status, trash_status, filter, tag_filter
@@ -1489,8 +1487,8 @@ class FilterWorker(QtCore.QObject):
         star_status: bool,
         trash_status: bool,
         filter: str,
-        tag_filter: List[str] = [],
-    ) -> Optional[Tuple[Dict[Path, Item], Dict[str, List[str]]]]:
+        tag_filter: list[str] | None = None,
+    ) -> tuple[dict[Path, Item], dict[str, list[str]]] | None:
         """
         Process the text in filter, separates them into the different queries and filters the items.
 
@@ -1530,7 +1528,7 @@ class FilterWorker(QtCore.QObject):
         if self.thread().isInterruptionRequested():
             return None
 
-        trashed_dict: Optional[Dict[Path, Item]] = {}
+        trashed_dict: dict[Path, Item] | None = {}
         if star_status or trash_status:
             for path, item in model.main_dictionary.items():
                 if self.thread().isInterruptionRequested():
@@ -1546,9 +1544,9 @@ class FilterWorker(QtCore.QObject):
                             return None
                         continue
 
-                if star_status:
-                    if not item.star and item.path in current_dict:
-                        del current_dict[path]
+                if star_status and not item.star and item.path in current_dict:
+                    del current_dict[path]
+
 
         if len(queries_dict) > 0:
             for query_type, queries in queries_dict.items():
@@ -1582,8 +1580,8 @@ class FilterWorker(QtCore.QObject):
                         current_dict = new_matches
 
         # Add all the children and parents (if these have not been trashed) of the passed items.
-        parent_dict: Optional[Dict[Path, Item]] = {}
-        child_dict: Optional[Dict[Path, Item]] = {}
+        parent_dict: dict[Path, Item] | None = {}
+        child_dict: dict[Path, Item] | None = {}
         for path, item in current_dict.items():
             if self.thread().isInterruptionRequested():
                 return None
@@ -1606,9 +1604,9 @@ class FilterWorker(QtCore.QObject):
     def _add_parent(
         self,
         item: Item,
-        adding_dict: Optional[Dict[Path, Item]],
-        trashed_dictionary: Dict[Path, Item],
-    ) -> Optional[Dict[Path, Item]]:
+        adding_dict: dict[Path, Item] | None,
+        trashed_dictionary: dict[Path, Item],
+    ) -> dict[Path, Item] | None:
         """
         Adds all the parents (if these have not been trashed) of item to adding_dict.
 
@@ -1637,9 +1635,9 @@ class FilterWorker(QtCore.QObject):
     def _add_children(
         self,
         item: Item,
-        adding_dict: Optional[Dict[Path, Item]],
-        trashed_dictionary: Optional[Dict[Path, Item]],
-    ) -> Optional[Dict[Path, Item]]:
+        adding_dict: dict[Path, Item] | None,
+        trashed_dictionary: dict[Path, Item] | None,
+    ) -> dict[Path, Item] | None:
         """
         Adds all the children of an item (if these haven not be trashed) to adding_dict.
 
@@ -1669,9 +1667,9 @@ class FilterWorker(QtCore.QObject):
     def _trash_item(
         self,
         item: Item,
-        trashed_dict: Optional[Dict[Path, Item]],
-        current_dict: Dict[Path, Item],
-    ) -> Tuple[Optional[Dict[Path, Item]], Dict[Path, Item]]:
+        trashed_dict: dict[Path, Item] | None,
+        current_dict: dict[Path, Item],
+    ) -> tuple[dict[Path, Item] | None, dict[Path, Item]]:
         """
         Trashes an item and all of its children items. Removes the items trashed from current_dict.
 
@@ -1699,8 +1697,8 @@ class FilterWorker(QtCore.QObject):
 
     @classmethod
     def parse_queries(
-        cls, filter: str, tag_filter: List[str] = []
-    ) -> Dict[str, List[str]]:
+        cls, filter: str, tag_filter: list[str] | None = None
+    ) -> dict[str, list[str]]:
         """
         Separates a string of queries into a dictionary where the queries are organized by categories.
 
@@ -1720,6 +1718,8 @@ class FilterWorker(QtCore.QObject):
         :returns: Dictionary with the keys: tag, md, image, json, and name. Each contains a list with the queries
             for each respective category.
         """
+        if tag_filter is None:
+            tag_filter = []
         raw_queries = filter.split(",")
         queries_with_empty_spaces = [
             item[1:] if len(item) >= 1 and item[0] == " " else item
@@ -1787,7 +1787,7 @@ class FilterWorker(QtCore.QObject):
         cls,
         item: Item,
         filter: str,
-        tag_filter: List[str],
+        tag_filter: list[str],
         star_status: bool,
         trash_status: bool,
     ) -> bool:
@@ -1810,16 +1810,15 @@ class FilterWorker(QtCore.QObject):
 
         queries_dict = FilterWorker.parse_queries(filter, tag_filter)
 
-        if not cls._item_check(item, star_status, queries_dict):
-            if not cls._parents_query_check(item, star_status, queries_dict):
-                if not cls._children_query_check(item, star_status, queries_dict):
-                    return False
-
-        return True
+        return (
+            cls._item_check(item, star_status, queries_dict)
+            or cls._parents_query_check(item, star_status, queries_dict)
+            or cls._children_query_check(item, star_status, queries_dict)
+        )
 
     @classmethod
     def _item_check(
-        cls, item: Item, star_status: bool, queries_dict: Dict[str, List[str]]
+        cls, item: Item, star_status: bool, queries_dict: dict[str, list[str]]
     ) -> bool:
         """
         Checks if the item passes the queries in the queries dict, Including if the item is a star when the star status
@@ -1830,9 +1829,8 @@ class FilterWorker(QtCore.QObject):
         :param queries_dict: The dictionary with the queries in the same format of FilterWorker.parse_queries.
         :return: True if it passes, False otherwise
         """
-        if star_status:
-            if not item.star:
-                return False
+        if star_status and not item.star:
+            return False
 
         for query_type, queries in queries_dict.items():
             if query_type == "name":
@@ -1865,7 +1863,7 @@ class FilterWorker(QtCore.QObject):
 
     @classmethod
     def _parents_query_check(
-        cls, item: Item, star_status: bool, queries_dict: Dict[str, List[str]]
+        cls, item: Item, star_status: bool, queries_dict: dict[str, list[str]]
     ) -> bool:
         """
         Checks recursively if any parent of the item passes the query check.
@@ -1888,7 +1886,7 @@ class FilterWorker(QtCore.QObject):
 
     @classmethod
     def _children_query_check(
-        cls, item: Item, star_status: bool, queries_dict: Dict[str, List[str]]
+        cls, item: Item, star_status: bool, queries_dict: dict[str, list[str]]
     ) -> bool:
         """
         Checks recursively if any child of the item passes the query check.
@@ -1939,15 +1937,15 @@ class FileExplorer(QtWidgets.QWidget):
     def __init__(
         self,
         proxy_model: SortFilterProxyModel,
-        parent: Optional[Any] = None,
+        parent: Any | None = None,
         *args: Any,
         **kwargs: Any,
     ):
-        super().__init__(parent=parent, *args, **kwargs)  # type: ignore[misc] # I suspect this error comes from having parent possibly be a kwarg too.
+        super().__init__(parent, *args, **kwargs)
 
         # Holds all the current .ddh5 file paths that are currently being displayed.
         # Used to set the tooltip in the copy button
-        self.path_list: Union[List[str], str] = []
+        self.path_list: list[str] | str = []
 
         # Tree and model initialization
         self.proxy_model = proxy_model
@@ -1974,19 +1972,19 @@ class FileExplorer(QtWidgets.QWidget):
             QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum
         )
         self.tag_filter_combobox.setModel(self.model.tags_model)
-        self.selected_tags: List[str] = []
-        self.queries_dict: Dict[str, List[str]] = {}
+        self.selected_tags: list[str] = []
+        self.queries_dict: dict[str, list[str]] = {}
 
         self.star_button.setCheckable(True)
         self.trash_button.setCheckable(True)
 
-        self.loading_label: Optional[IconLabel] = None
+        self.loading_label: IconLabel | None = None
         self.loading_movie = QtGui.QMovie(
             os.path.join(plottrPath, "resource", "gfx", "loading_gif.gif")
         )
 
-        self.filter_worker: Optional[FilterWorker] = None
-        self.filter_thread: Optional[QtCore.QThread] = None
+        self.filter_worker: FilterWorker | None = None
+        self.filter_thread: QtCore.QThread | None = None
 
         self.filter_and_buttons_layout.addWidget(self.filter_line_edit)
         self.filter_and_buttons_layout.addWidget(self.star_button)
@@ -2019,7 +2017,7 @@ class FileExplorer(QtWidgets.QWidget):
         self.on_create_path_list()
 
     @Slot(list)
-    def on_selected_tag_changed(self, tags_filter: List[str]) -> None:
+    def on_selected_tag_changed(self, tags_filter: list[str]) -> None:
         self.selected_tags = tags_filter
         self.on_filter_triggered(self.filter_line_edit.text())
 
@@ -2047,12 +2045,11 @@ class FileExplorer(QtWidgets.QWidget):
         self.filter_and_buttons_layout.insertWidget(1, self.loading_label)
         self.loading_label.start_animation()
 
-        if self.filter_thread is not None:
-            if self.filter_thread.isRunning():
-                self.filter_thread.requestInterruption()
-                self.filter_thread.quit()
-                self.filter_thread.wait()
-                self.filter_thread = None
+        if self.filter_thread is not None and self.filter_thread.isRunning():
+            self.filter_thread.requestInterruption()
+            self.filter_thread.quit()
+            self.filter_thread.wait()
+            self.filter_thread = None
 
         self.filter_thread = QtCore.QThread(self)
         self.filter_worker = FilterWorker()
@@ -2071,7 +2068,7 @@ class FileExplorer(QtWidgets.QWidget):
 
     @Slot(tuple)
     def on_finished_filtering(
-        self, filtering_results: Tuple[Dict[Path, Item], Dict[str, List[str]]]
+        self, filtering_results: tuple[dict[Path, Item], dict[str, list[str]]]
     ) -> None:
         """
         Gets called when the FilterWorker is done filtering. Ends the loading animation and the thread and triggers the
@@ -2108,13 +2105,11 @@ class FileExplorer(QtWidgets.QWidget):
 
         :param item: The new item.
         """
-        if self.star_button.isChecked():
-            if not item.star:
-                return
+        if self.star_button.isChecked() and not item.star:
+            return
 
-        if self.trash_button.isChecked():
-            if item.trash:
-                return
+        if self.trash_button.isChecked() and item.trash:
+            return
 
         for query_type, queries in self.queries_dict.items():
             if query_type == "name":
@@ -2127,9 +2122,8 @@ class FileExplorer(QtWidgets.QWidget):
                     delete_me = True
                     match_pattern = re.compile(query, flags=re.IGNORECASE)
                     for file_path, file_type in item.files.items():
-                        if file_type == ContentType.sort(query_type):
-                            if match_pattern.search(str(file_path.name)):
-                                delete_me = False
+                        if file_type == ContentType.sort(query_type) and match_pattern.search(str(file_path.name)):
+                            delete_me = False
                     if delete_me:
                         return
 
@@ -2161,7 +2155,7 @@ class FileExplorer(QtWidgets.QWidget):
                 self.proxy_model.trigger_filter()
 
     def on_create_path_list(
-        self, item_index: Optional[QtCore.QModelIndex] = None
+        self, item_index: QtCore.QModelIndex | None = None
     ) -> None:
         """
         Creates the path list for the copy button. The path list is a list of all the paths of the data files of the
@@ -2211,7 +2205,7 @@ class DataTreeWidgetItem(QtWidgets.QTreeWidgetItem):
     """
 
     def __init__(self, path: Path, *args: Any, **kwargs: Any):
-        super(DataTreeWidgetItem, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.path = path
 
 
@@ -2249,8 +2243,8 @@ class DataTreeWidget(QtWidgets.QTreeWidget):
     # incoming_data: Dict[str, Union[Path, str, DataDict]]
     def __init__(
         self,
-        paths: List[Path],
-        names: List[str],
+        paths: list[Path],
+        names: list[str],
         data: DataDict,
         *args: Any,
         **kwargs: Any,
@@ -2293,19 +2287,19 @@ class DataTreeWidget(QtWidgets.QTreeWidget):
             for name, value in data.data_items():
                 column_content = [name, str(data.meta_val("shape", name))]
                 if name in data.dependents():
-                    column_content.append(f"Depends on {str(tuple(data.axes(name)))}")
+                    column_content.append(f"Depends on {tuple(data.axes(name))!s}")
                 else:
-                    column_content.append(f"Independent")
+                    column_content.append("Independent")
 
                 parameter_item = QtWidgets.QTreeWidgetItem(data_parent, column_content)
 
                 for meta_name, meta_value in data.meta_items(name):
-                    parameter_meta_item = QtWidgets.QTreeWidgetItem(
+                    _parameter_meta_item = QtWidgets.QTreeWidgetItem(
                         parameter_item, [meta_name, str(meta_value)]
                     )
 
             for name, value in data.meta_items():
-                parameter_meta_item = QtWidgets.QTreeWidgetItem(
+                _parameter_meta_item = QtWidgets.QTreeWidgetItem(
                     meta_parent, [name, str(value)]
                 )
 
@@ -2533,13 +2527,13 @@ class TextEditWidget(TextViewWidget):
         try:
             with open(self.path, "w") as file:
                 file.write(self.toPlainText())
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- Restore the previous text and report any save failure.
             # Set text how it was before
             self.setText(self.text_before_edit)
             # Show the error message
             error_msg = QtWidgets.QMessageBox()
             error_msg.setText(f"{e}")
-            error_msg.setWindowTitle(f"Error trying to save markdown edit.")
+            error_msg.setWindowTitle("Error trying to save markdown edit.")
             error_msg.exec()
 
     @Slot()
@@ -2651,14 +2645,14 @@ class TextInput(QtWidgets.QTextEdit):
                     error_msg.setText(
                         f"File: {comment_path} already exists, please select a different file name."
                     )
-                    error_msg.setWindowTitle(f"Error trying to save comment.")
+                    error_msg.setWindowTitle("Error trying to save comment.")
                     error_msg.exec()
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- Report all comment-save failures through the existing error dialog.
                 # Show the error message
                 error_msg = QtWidgets.QMessageBox()
                 error_msg.setText(f"{e}")
-                error_msg.setWindowTitle(f"Error trying to save comment.")
+                error_msg.setWindowTitle("Error trying to save comment.")
                 error_msg.exec()
 
     def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
@@ -2711,18 +2705,18 @@ class ImageViewer(QtWidgets.QLabel):
         assert isinstance(parent, QtWidgets.QWidget)
         self.old_size = parent.size()
         self.old_pixmap = QtGui.QPixmap()
-        self.event_record: List[QtCore.QEvent] = []
+        self.event_record: list[QtCore.QEvent] = []
         self.rep_counter = 0
 
         try:
             self.image = QtGui.QImage(str(path_file))
             self.image_size = self.image.size()
-            self.old_pixmap = QtGui.QPixmap.fromImage((self.image.copy(QtCore.QRect())))
+            self.old_pixmap = QtGui.QPixmap.fromImage(self.image.copy(QtCore.QRect()))
             self.setPixmap(self.old_pixmap)
 
         # except Exception as e:
         except FileNotFoundError as e:
-            self.setText(f"Image could not be displayed")
+            self.setText("Image could not be displayed")
             LOGGER.error(e)
 
         self.context_menu = QtWidgets.QMenu(self)
@@ -2772,18 +2766,20 @@ class ImageViewer(QtWidgets.QLabel):
                 parent_size.width(), parent_size.height(), QtCore.Qt.KeepAspectRatio
             )
             # If a resizing event happen, only update the pixmap if the size of the pixmap changed.
-            if self.old_pixmap.size() != scaled_pixmap.size():
-                # Check if the new image is bigger than the original picture size. If it is don't show it.
-                if self.image_size.width() > scaled_pixmap.width():
-                    self.setPixmap(scaled_pixmap)
-                    self.old_pixmap = scaled_pixmap
+            if (
+                self.old_pixmap.size() != scaled_pixmap.size()
+                and self.image_size.width() > scaled_pixmap.width()
+            ):
+                self.setPixmap(scaled_pixmap)
+                self.old_pixmap = scaled_pixmap
 
-                    if len(self.event_record) >= 2:
-                        # Checking that the last 2 events are of the same type, this is what happens when the infinite loop
-                        # gets triggered.
-                        if self.event_record[-1].type() == self.event_record[-2].type():
-                            self.rep_counter += 1
-                            self.event_record = []
+                # Matching consecutive resize events indicate a resize loop.
+                if (
+                    len(self.event_record) >= 2
+                    and self.event_record[-1].type() == self.event_record[-2].type()
+                ):
+                    self.rep_counter += 1
+                    self.event_record = []
 
         return super().eventFilter(a0, a1)
 
@@ -2814,10 +2810,9 @@ class VerticalScrollArea(QtWidgets.QScrollArea):
     def on_range_changed(self, min_value: int, max_value: int) -> None:
         if self.first_scroll is True:
             bar = self.verticalScrollBar()
-            if bar is not None:
-                if bar.maximum() > 0 and bar.maximum() >= self.scroll_height:
-                    bar.setValue(self.scroll_height)
-                    self.first_scroll = False
+            if bar is not None and bar.maximum() > 0 and bar.maximum() >= self.scroll_height:
+                bar.setValue(self.scroll_height)
+                self.first_scroll = False
 
     def viewportEvent(self, a0: QtCore.QEvent) -> bool:
         ret = super().viewportEvent(a0)
@@ -2833,12 +2828,12 @@ class TagLabel(QtWidgets.QWidget):
     """
 
     def __init__(
-        self, tags: List[str], tree_item: bool = False, *args: Any, **kwargs: Any
+        self, tags: list[str], tree_item: bool = False, *args: Any, **kwargs: Any
     ):
         super().__init__(*args, **kwargs)
 
         self.tags = tags
-        self.html_tags: List[str] = []
+        self.html_tags: list[str] = []
         self.tree_item = tree_item
         self.tags_str = ""
 
@@ -2918,11 +2913,11 @@ class ItemTagLabel(QtWidgets.QLabel):
     :param tags: List with the tags that should be displayed.
     """
 
-    def __init__(self, tags: List[str], *args: Any, **kwargs: Any):
+    def __init__(self, tags: list[str], *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.tags = tags.copy()
         self.tags_str = ""
-        self.html_tags: List[str] = []
+        self.html_tags: list[str] = []
         self.generate_tag_string()
         self.setText(self.tags_str)
 
@@ -3007,14 +3002,15 @@ class TagCreator(QtWidgets.QLineEdit):
         for tag in new_tags:
             tag_path = self.current_folder_path.joinpath(f"{tag}.tag")
             if not tag_path.exists():
-                f = open(tag_path, "x")
+                with open(tag_path, "x"):
+                    pass
 
         self.setText("")
 
 
 class IconLabel(QtWidgets.QLabel):
     def __init__(
-        self, movie: QtGui.QMovie, size: Optional[int] = None, *args: Any, **kwargs: Any
+        self, movie: QtGui.QMovie, size: int | None = None, *args: Any, **kwargs: Any
     ):
         """
         Label used to display loading animations.
@@ -3057,7 +3053,7 @@ class LoaderWorker(QtCore.QObject):
 
     def gather_all_right_side_window_data(
         self, item: Item, only_data_files: bool = False
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """
         Method used to create a dictionary with all the necessary information (file names, paths, etc.)
          of an item of the model to create the right side window. This function will also go through all the children
@@ -3102,11 +3098,11 @@ class LoaderWorker(QtCore.QObject):
 
     def _fill_dict(
         self,
-        data_in: Optional[dict],
-        files_dict: Dict[Path, ContentType],
+        data_in: dict | None,
+        files_dict: dict[Path, ContentType],
         prefix_text: str,
         only_data_files: bool = False,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """
         Helper method for gather_all_right_side_window_data. Fills in the data dictionary with the files inside of
         files_dict and adds prefix text to all tittles.
@@ -3128,8 +3124,8 @@ class LoaderWorker(QtCore.QObject):
                     data_in["data_files"]["data"].append(data_dict)
                     data_in["data_files"]["paths"].append(file)
                     data_in["data_files"]["names"].append(prefix_text + str(file.stem))
-                except Exception as e:
-                    LOGGER.error(f"Failed to load the data file: {file} \n {e}")
+                except Exception:
+                    LOGGER.exception("Failed to load the data file: %s", file)
 
             if not only_data_files:
                 if file_type == ContentType.tag:
@@ -3139,21 +3135,19 @@ class LoaderWorker(QtCore.QObject):
                     ContentType.md,
                     ContentType.py,
                     ContentType.image,
-                ]:
-                    # Check if the files exist.
-                    if file.is_file():
-                        data_in["extra_files"].append(
-                            (file, prefix_text + str(file.name), file_type)
-                        )
+                ] and file.is_file():
+                    data_in["extra_files"].append(
+                        (file, prefix_text + str(file.name), file_type)
+                    )
         return data_in
 
     def _check_children_data(
         self,
         child_item: Item,
-        data_in: Optional[dict],
+        data_in: dict | None,
         deepness: int,
         only_data_files: bool = False,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """
         Helper function for gather_all_right_side_window_data. Fills the data_in dictionary with the files of
          child_item and all of its children. Returns the filled dictionary with the information of child_item and all
@@ -3191,7 +3185,7 @@ class LoaderWorker(QtCore.QObject):
 # TODO: Instead of saving  the currently selected folder, save the currently and previously selected item.
 class Monitr(QtWidgets.QMainWindow):
     def __init__(
-        self, monitorPath: str = ".", parent: Optional[QtWidgets.QMainWindow] = None
+        self, monitorPath: str = ".", parent: QtWidgets.QMainWindow | None = None
     ):
         super().__init__(parent=parent)
 
@@ -3199,7 +3193,7 @@ class Monitr(QtWidgets.QMainWindow):
         self.monitor_path = monitorPath
         self.current_selected_folder = Path()
         self.previous_selected_folder = Path()
-        self.collapsed_state_dictionary: Dict[Path, bool] = {}
+        self.collapsed_state_dictionary: dict[Path, bool] = {}
         self.setWindowTitle("Monitr")
 
         self.app_manager = (
@@ -3268,16 +3262,16 @@ class Monitr(QtWidgets.QMainWindow):
         self.right_side_layout = QtWidgets.QVBoxLayout()
         self.right_side_dummy_widget.setLayout(self.right_side_layout)
 
-        self.data_window: Optional[Collapsible] = None
-        self.copy_path_widget: Optional[QtWidgets.QWidget] = None
-        self.text_input: Optional[Collapsible] = None
-        self.file_windows: List[Collapsible] = []
-        self.scroll_area: Optional[VerticalScrollArea] = None
-        self.tags_label: Optional[TagLabel] = None
-        self.tags_creator: Optional[TagCreator] = None
-        self.invalid_data_label: Optional[QtWidgets.QLabel] = None
-        self.header_label: Optional[QtWidgets.QLabel] = None
-        self.loading_label: Optional[IconLabel] = None
+        self.data_window: Collapsible | None = None
+        self.copy_path_widget: QtWidgets.QWidget | None = None
+        self.text_input: Collapsible | None = None
+        self.file_windows: list[Collapsible] = []
+        self.scroll_area: VerticalScrollArea | None = None
+        self.tags_label: TagLabel | None = None
+        self.tags_creator: TagCreator | None = None
+        self.invalid_data_label: QtWidgets.QLabel | None = None
+        self.header_label: QtWidgets.QLabel | None = None
+        self.loading_label: IconLabel | None = None
         self.loading_movie = QtGui.QMovie(
             os.path.join(plottrPath, "resource", "gfx", "loading_gif.gif")
         )
@@ -3286,7 +3280,7 @@ class Monitr(QtWidgets.QMainWindow):
         # Sets the minimum time between updates of the right data_window.
         self.data_widget_update_buffer = 3
 
-        self.data_file_need_update: Optional[Path] = None
+        self.data_file_need_update: Path | None = None
         self.active_timer = False
         # Timer in charge of calling on_update_data_window if there have been updates faster than the buffer.
         self.data_window_timer = QtCore.QTimer()
@@ -3307,15 +3301,15 @@ class Monitr(QtWidgets.QMainWindow):
         self.main_partition_splitter.addWidget(self.left_side_dummy_widget)
 
         # Threading stuff
-        self.loader_worker: Optional[LoaderWorker] = None
-        self.loader_thread: Optional[QtCore.QThread] = None
+        self.loader_worker: LoaderWorker | None = None
+        self.loader_thread: QtCore.QThread | None = None
 
     def print_model_data(self) -> None:
         """
         Debug function, goes through the model, creates a dictionary with the info and prints it.
         """
 
-        def create_inner_dictionary(item: Item) -> Dict:
+        def create_inner_dictionary(item: Item) -> dict:
             step_dictionary: dict = {}
             if item.hasChildren():
                 n_children = item.rowCount()
@@ -3343,7 +3337,7 @@ class Monitr(QtWidgets.QMainWindow):
             item_dictionary = create_inner_dictionary(main_item)
             assert isinstance(main_item.path, Path)
             printable_dict[main_item.path.name] = item_dictionary
-        print(f"here comes the dictionary")
+        print("here comes the dictionary")
         pprint.pprint(printable_dict)
 
     def print_model_main_dictionary(self) -> None:
@@ -3353,7 +3347,7 @@ class Monitr(QtWidgets.QMainWindow):
         print(
             "---------------------------------------------------------------------------------"
         )
-        print(f"Here comes the model main dictionary")
+        print("Here comes the model main dictionary")
         pprint.pprint(self.model.main_dictionary)
         print(
             f"the length of the items in the main dictionary is: {len(self.model.main_dictionary)}"
@@ -3392,19 +3386,17 @@ class Monitr(QtWidgets.QMainWindow):
 
         # This function gets triggered when the program first starts. Having the first parent folder being selected
         #  significantly increases loading times.
-        if previous_item is not None:
-            if current_item is not None:
-                if current_item != previous_item:
-                    assert isinstance(current_item, Item)
-                    self.current_selected_folder = current_item.path
-                    self.model.update_currently_selected_folder(
-                        self.current_selected_folder
-                    )
-                    # The first time the user clicks on a folder, the previous item is None.
-                    assert isinstance(previous_item, Item)
-                    self.previous_selected_folder = previous_item.path
+        if previous_item is not None and current_item is not None and current_item != previous_item:
+            assert isinstance(current_item, Item)
+            self.current_selected_folder = current_item.path
+            self.model.update_currently_selected_folder(
+                self.current_selected_folder
+            )
+            # The first time the user clicks on a folder, the previous item is None.
+            assert isinstance(previous_item, Item)
+            self.previous_selected_folder = previous_item.path
 
-                    self.generate_right_side_window()
+            self.generate_right_side_window()
 
     def generate_right_side_window(self) -> None:
         """
@@ -3426,12 +3418,11 @@ class Monitr(QtWidgets.QMainWindow):
             self.right_side_layout.addWidget(self.loading_label)
             self.loading_label.start_animation()
 
-            if self.loader_thread is not None:
-                if self.loader_thread.isRunning():
-                    self.loader_thread.requestInterruption()
-                    self.loader_thread.quit()
-                    self.loader_thread.wait()
-                    self.loader_thread = None
+            if self.loader_thread is not None and self.loader_thread.isRunning():
+                self.loader_thread.requestInterruption()
+                self.loader_thread.quit()
+                self.loader_thread.wait()
+                self.loader_thread = None
 
             self.loader_thread = QtCore.QThread(self)
             self.loader_worker = LoaderWorker()
@@ -3492,16 +3483,18 @@ class Monitr(QtWidgets.QMainWindow):
         Records the scroll height of the previous item if the scroll bar exists.
         Then clears every item on the right side of the screen.
         """
-        if self.previous_selected_folder != Path() and self.scroll_area is not None:
-            # If the item being deleted is the currently selected item, there is no need to update the items height
-            # since it doesn't exist anymore .
-            if self.previous_selected_folder in self.model.main_dictionary:
-                bar = self.scroll_area.verticalScrollBar()
-                if bar is not None:
-                    previous_item = self.model.main_dictionary[
-                        self.previous_selected_folder
-                    ]
-                    previous_item.scroll_height = bar.value()
+        # Deleted items no longer have a scroll position to preserve.
+        if (
+            self.previous_selected_folder != Path()
+            and self.scroll_area is not None
+            and self.previous_selected_folder in self.model.main_dictionary
+        ):
+            bar = self.scroll_area.verticalScrollBar()
+            if bar is not None:
+                previous_item = self.model.main_dictionary[
+                    self.previous_selected_folder
+                ]
+                previous_item.scroll_height = bar.value()
 
         if self.header_label is not None:
             self.right_side_layout.removeWidget(self.header_label)
@@ -3563,7 +3556,7 @@ class Monitr(QtWidgets.QMainWindow):
         self.header_label.setText(text)
         self.right_side_layout.addWidget(self.header_label)
 
-    def add_tag_label(self, tags: List[str]) -> None:
+    def add_tag_label(self, tags: list[str]) -> None:
         """
         Add the tags present in the folder selected.
 
@@ -3574,7 +3567,7 @@ class Monitr(QtWidgets.QMainWindow):
         self.right_side_layout.addWidget(self.tags_label)
         self.right_side_layout.addWidget(self.tags_creator)
 
-    def add_data_window(self, data_files: Dict) -> None:
+    def add_data_window(self, data_files: dict) -> None:
         """
         Creates the widget to display the data.
 
@@ -3598,7 +3591,7 @@ class Monitr(QtWidgets.QMainWindow):
         """
         # Checks that there is data to display, if not just create a Qlabel indicating that there is no valid data.
         if len(data_files["data"]) < 1:
-            self.invalid_data_label = QtWidgets.QLabel(f"No data to display.")
+            self.invalid_data_label = QtWidgets.QLabel("No data to display.")
             self.right_side_layout.addWidget(self.invalid_data_label)
             return
 
@@ -3667,7 +3660,7 @@ class Monitr(QtWidgets.QMainWindow):
         self.right_side_layout.addWidget(self.copy_path_widget)
 
     @staticmethod
-    def _sort_right_window_files(x: Tuple[Path, str, ContentType]) -> Tuple[int, str]:
+    def _sort_right_window_files(x: tuple[Path, str, ContentType]) -> tuple[int, str]:
         file_name, file_type = x[1], x[2]
         if file_type == ContentType.image:
             return (0, file_name)
@@ -3680,7 +3673,7 @@ class Monitr(QtWidgets.QMainWindow):
         else:
             return (4, file_name)
 
-    def add_all_files(self, files_data: List[Tuple[Path, str, ContentType]]) -> None:
+    def add_all_files(self, files_data: list[tuple[Path, str, ContentType]]) -> None:
         """
         Adds all other md, json or images files on the right side of the screen.
 

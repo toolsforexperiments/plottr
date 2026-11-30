@@ -11,10 +11,10 @@ widget will capture the log and display it.
 
 # TODO: unify with the one from instrumentserver. should maybe go into labcore?
 
-import sys
-from typing import Optional, Union
-from plottr import QtWidgets, QtGui
 import logging
+import sys
+
+from plottr import QtGui, QtWidgets
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -49,7 +49,7 @@ class LogWidget(QtWidgets.QWidget):
     A simple logger widget. Uses QLogHandler as handler.
     Does not do much else.
     """
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
                  level: int = logging.INFO):
         super().__init__(parent)
 
@@ -94,7 +94,7 @@ def logDialog(widget: QtWidgets.QWidget) -> QtWidgets.QDialog:
 
 
 def setupLogging(level: int = logging.INFO,
-                 makeDialog: bool = True) -> Union[QtWidgets.QDialog, LogWidget]:
+                 makeDialog: bool = True) -> QtWidgets.QDialog | LogWidget:
     """
     Setup logging for plottr. Creates the widget and handler.
     if makeDialog is True, embed the widget into the dialog.
@@ -124,7 +124,7 @@ def getLogger(module: str = '') -> logging.Logger:
     return logger
 
 
-def enableStreamHandler(enable: bool = False, level: Union[int,str] = logging.WARNING) -> None:
+def enableStreamHandler(enable: bool = False, level: int | str = logging.WARNING) -> None:
     """
     enable/disable output to stderr. Enabling is useful when not
     using the UI logging window.

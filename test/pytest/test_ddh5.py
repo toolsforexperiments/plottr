@@ -1,8 +1,8 @@
 """Test for datadict hdf5 serialization"""
 
-from pathlib import Path
 import multiprocessing
 import time
+from pathlib import Path
 from shutil import rmtree
 
 import numpy as np
@@ -10,7 +10,6 @@ import numpy as np
 from plottr.data import datadict as dd
 from plottr.data import datadict_storage as dds
 from plottr.node.tools import linearFlowchart
-
 
 FILEPATH = Path('./test_ddh5_data.ddh5')
 
@@ -51,7 +50,7 @@ def _clean_from_file(datafromfile):
 def test_file_lock_creation_and_deletion():
     lock_path = FILEPATH.parent.joinpath("~" + str(FILEPATH.stem) + '.lock')
     try:
-        with dds.FileOpener(FILEPATH, 'a') as f:
+        with dds.FileOpener(FILEPATH, 'a') as _f:
             assert lock_path.is_file()
             raise RuntimeError('crashing on purpose')
     except RuntimeError:
@@ -67,11 +66,11 @@ def test_basic_storage_and_retrieval():
     z = np.arange(y.size).reshape(y.shape)
 
     data = dd.DataDict(
-        x=dict(values=x, unit='A',
-               __info__='careful!',
-               __moreinfo__='more words in here'),
-        y=dict(values=y, unit='B'),
-        z=dict(values=z, axes=['x', 'y'], unit='C'),
+        x={'values': x, 'unit': 'A',
+               '__info__': 'careful!',
+               '__moreinfo__': 'more words in here'},
+        y={'values': y, 'unit': 'B'},
+        z={'values': z, 'axes': ['x', 'y'], 'unit': 'C'},
         __desc__='some description',
     )
     assert data.validate()
@@ -93,11 +92,11 @@ def test_appending():
     z = np.arange(y.size).reshape(y.shape)
 
     data = dd.DataDict(
-        x=dict(values=x, unit='A',
-               __info__='careful!',
-               __moreinfo__='more words in here'),
-        y=dict(values=y, unit='B'),
-        z=dict(values=z, axes=['x', 'y'], unit='C'),
+        x={'values': x, 'unit': 'A',
+               '__info__': 'careful!',
+               '__moreinfo__': 'more words in here'},
+        y={'values': y, 'unit': 'B'},
+        z={'values': z, 'axes': ['x', 'y'], 'unit': 'C'},
         __desc__='some description',
     )
     assert data.validate()
@@ -130,11 +129,11 @@ def test_loader_node(qtbot):
     z = np.arange(y.size).reshape(y.shape)
 
     data = dd.DataDict(
-        x=dict(values=x, unit='A',
-               __info__='careful!',
-               __moreinfo__='more words in here'),
-        y=dict(values=y, unit='B'),
-        z=dict(values=z, axes=['x', 'y'], unit='C'),
+        x={'values': x, 'unit': 'A',
+               '__info__': 'careful!',
+               '__moreinfo__': 'more words in here'},
+        y={'values': y, 'unit': 'B'},
+        z={'values': z, 'axes': ['x', 'y'], 'unit': 'C'},
         __desc__='some description',
     )
     assert data.validate()
@@ -146,7 +145,7 @@ def test_loader_node(qtbot):
 
     assert fc.outputValues()['dataOut'] is None
 
-    with qtbot.waitSignal(node.loadingWorker.dataLoaded, timeout=1000) as blocker:
+    with qtbot.waitSignal(node.loadingWorker.dataLoaded, timeout=1000) as _blocker:
         node.filepath = str(FILEPATH)
 
     # dataLoaded is followed by a queued onThreadComplete() slot that actually
@@ -166,9 +165,9 @@ def test_loader_node(qtbot):
 
     out = fc.outputValues()['dataOut'].copy()
     out.pop('__title__')
-    assert not _clean_from_file(out) == data
+    assert _clean_from_file(out) != data
 
-    with qtbot.waitSignal(node.loadingWorker.dataLoaded, timeout=1000) as blocker:
+    with qtbot.waitSignal(node.loadingWorker.dataLoaded, timeout=1000) as _blocker:
         node.update()
     # as above: the output is only updated by the queued onThreadComplete() slot.
     qtbot.waitUntil(lambda: fc.outputValues()['dataOut'].nrecords() == 4,
@@ -239,8 +238,8 @@ def test_writer_with_large_data():
 
     ref_data = writer.mkdata()
     ref_dataset = dd.DataDict(
-        x=dict(values=ref_data, unit='W'),
-        y=dict(values=ref_data**2, unit='T', axes=['x']),
+        x={'values': ref_data, 'unit': 'W'},
+        y={'values': ref_data**2, 'unit': 'T', 'axes': ['x']},
     )
     ref_dataset['__dataset.name__'] = ''
 
@@ -258,8 +257,8 @@ def test_concurrent_write_and_read():
 
     ref_data = writer.mkdata()
     ref_dataset = dd.DataDict(
-        x=dict(values=ref_data, unit='W'),
-        y=dict(values=ref_data**2, unit='T', axes=['x']),
+        x={'values': ref_data, 'unit': 'W'},
+        y={'values': ref_data**2, 'unit': 'T', 'axes': ['x']},
     )
     ref_dataset['__dataset.name__'] = ''
 

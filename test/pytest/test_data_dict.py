@@ -2,8 +2,10 @@ import numpy as np
 import pytest
 
 from plottr.data.datadict import (
-    DataDict, DataDictBase,
-    guess_shape_from_datadict, datadict_to_meshgrid
+    DataDict,
+    DataDictBase,
+    datadict_to_meshgrid,
+    guess_shape_from_datadict,
 )
 from plottr.utils import num
 
@@ -11,13 +13,13 @@ from plottr.utils import num
 def test_append():
     """Testing appending datadicts to each other."""
     dd1 = DataDict(
-        x=dict(values=[1, 2, 3]),
-        y=dict(values=np.arange(6).reshape(3, 2), axes=['x']),
+        x={'values': [1, 2, 3]},
+        y={'values': np.arange(6).reshape(3, 2), 'axes': ['x']},
     )
 
     dd2 = DataDict(
-        x=dict(values=[4, 5, 6]),
-        y=dict(values=np.arange(6, 12).reshape(3, 2), axes=['x']),
+        x={'values': [4, 5, 6]},
+        y={'values': np.arange(6, 12).reshape(3, 2), 'axes': ['x']},
     )
 
     dd3 = dd1 + dd2
@@ -54,8 +56,8 @@ def test_add_data():
 
     # make base data
     dd = DataDict(
-        x=dict(values=[1, 2, 3]),
-        y=dict(values=np.arange(6).reshape(3, 2), axes=['x']),
+        x={'values': [1, 2, 3]},
+        y={'values': np.arange(6).reshape(3, 2), 'axes': ['x']},
     )
     assert dd.validate()
 
@@ -90,15 +92,15 @@ def test_expansion_simple():
     zzz = aaa + xxx * yyy
 
     dd = DataDict(
-        a=dict(values=a),
-        x=dict(values=xxx),
-        y=dict(values=yyy),
-        z=dict(values=zzz),
+        a={'values': a},
+        x={'values': xxx},
+        y={'values': yyy},
+        z={'values': zzz},
     )
 
     assert dd.validate()
     assert dd.nrecords() == 3
-    assert dd._inner_shapes() == dict(a=tuple(), x=(3, 3), y=(3, 3), z=(3, 3))
+    assert dd._inner_shapes() == {'a': (), 'x': (3, 3), 'y': (3, 3), 'z': (3, 3)}
     assert dd.is_expandable()
     assert not dd.is_expanded()
 
@@ -118,10 +120,10 @@ def test_expansion_fail():
     """Test whether expansion fails correctly"""
 
     dd = DataDict(
-        a=dict(values=np.arange(4).reshape(2, 2)),
-        b=dict(values=np.arange(4).reshape(2, 2), axes=['a']),
-        x=dict(values=np.arange(6).reshape(2, 3), ),
-        y=dict(values=np.arange(6).reshape(2, 3), axes=['x'])
+        a={'values': np.arange(4).reshape(2, 2)},
+        b={'values': np.arange(4).reshape(2, 2), 'axes': ['a']},
+        x={'values': np.arange(6).reshape(2, 3), },
+        y={'values': np.arange(6).reshape(2, 3), 'axes': ['x']}
     )
 
     assert dd.validate()
@@ -140,10 +142,10 @@ def test_nontrivial_expansion():
     y = np.arange(4 * 2).reshape(4, 2)
 
     dd = DataDict(
-        a=dict(values=a),
-        b=dict(values=b),
-        x=dict(values=x, axes=['a']),
-        y=dict(values=y, axes=['a', 'b'])
+        a={'values': a},
+        b={'values': b},
+        x={'values': x, 'axes': ['a']},
+        y={'values': y, 'axes': ['a', 'b']}
     )
 
     assert dd.validate()
@@ -160,14 +162,14 @@ def test_validation_fail():
     """Test if invalid data fails the validation,"""
 
     dd = DataDict(
-        x=dict(values=[1, 2]),
-        y=dict(values=[1, 2], axes=['x']),
+        x={'values': [1, 2]},
+        y={'values': [1, 2], 'axes': ['x']},
     )
     assert dd.validate()
 
     dd = DataDict(
-        x=dict(values=[1, 2, 3]),
-        y=dict(values=[1, 2], axes=['x']),
+        x={'values': [1, 2, 3]},
+        y={'values': [1, 2], 'axes': ['x']},
     )
     with pytest.raises(ValueError):
         dd.validate()
@@ -184,8 +186,8 @@ def test_sanitizing_1d():
     b_clean = np.hstack((b[:4], b[5:]))
 
     dd = DataDict(
-        a=dict(values=a),
-        b=dict(values=b, axes=['a']),
+        a={'values': a},
+        b={'values': b, 'axes': ['a']},
     )
 
     assert dd.validate()
@@ -212,8 +214,8 @@ def test_sanitizing_2d():
     b_clean = np.vstack((b[0:1, :], b[2:, :]))
 
     dd = DataDict(
-        a=dict(values=a),
-        b=dict(values=b, axes=['a']),
+        a={'values': a},
+        b={'values': b, 'axes': ['a']},
     )
 
     assert dd.validate()
@@ -233,26 +235,26 @@ def test_shape_guessing_simple():
     zz = aa * bb
 
     dd = DataDict(
-        a=dict(values=aa.reshape(-1)),
-        b=dict(values=bb.reshape(-1)),
-        z=dict(values=zz.reshape(-1), axes=['a', 'b'])
+        a={'values': aa.reshape(-1)},
+        b={'values': bb.reshape(-1)},
+        z={'values': zz.reshape(-1), 'axes': ['a', 'b']}
     )
 
-    assert guess_shape_from_datadict(dd) == dict(z=(['a', 'b'], (11, 5)))
+    assert guess_shape_from_datadict(dd) == {'z': (['a', 'b'], (11, 5))}
 
     dd['a']['values'][5] = None
     dd['a']['values'][10] = np.nan
-    assert guess_shape_from_datadict(dd) == dict(z=(['a', 'b'], (11, 5)))
+    assert guess_shape_from_datadict(dd) == {'z': (['a', 'b'], (11, 5))}
 
     # non-uniform
     # noise on the coordinates should not result in failing as long as it
     # keeps monotonicity in the sweep axes
     dd['a']['values'] = (aa + np.random.rand(a.size).reshape(a.size, 1)
                          * 1e-3).reshape(-1)
-    assert guess_shape_from_datadict(dd) == dict(z=(['a', 'b'], (11, 5)))
+    assert guess_shape_from_datadict(dd) == {'z': (['a', 'b'], (11, 5))}
 
     dd['b']['values'] = bb.reshape(-1) + np.random.rand(bb.size) * 1e-3
-    assert guess_shape_from_datadict(dd) == dict(z=(['a', 'b'], (11, 5)))
+    assert guess_shape_from_datadict(dd) == {'z': (['a', 'b'], (11, 5))}
 
 
 def test_meshgrid_conversion():
@@ -264,9 +266,9 @@ def test_meshgrid_conversion():
     zz = aa * bb
 
     dd = DataDict(
-        a=dict(values=aa.reshape(-1)),
-        b=dict(values=bb.reshape(-1)),
-        z=dict(values=zz.reshape(-1), axes=['a', 'b']),
+        a={'values': aa.reshape(-1)},
+        b={'values': bb.reshape(-1)},
+        z={'values': zz.reshape(-1), 'axes': ['a', 'b']},
         __info__='some info',
     )
 
@@ -285,9 +287,9 @@ def test_meshgrid_conversion():
     zz = aa * bb
 
     dd = DataDict(
-        a=dict(values=aa.reshape(-1)),
-        b=dict(values=bb.reshape(-1)),
-        z=dict(values=zz.reshape(-1), axes=['a', 'b']),
+        a={'values': aa.reshape(-1)},
+        b={'values': bb.reshape(-1)},
+        z={'values': zz.reshape(-1), 'axes': ['a', 'b']},
         __info__='some info',
     )
 

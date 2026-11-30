@@ -1,5 +1,5 @@
-from typing import Tuple, Any, Union, Dict
 from collections import OrderedDict
+from typing import Any
 
 import numpy as np
 
@@ -25,9 +25,9 @@ class Parameters(OrderedDict):
         self[name] = Parameter(name, **kw)
 
 
-class AnalysisResult(object):
+class AnalysisResult:
 
-    def __init__(self, parameters: Dict[str, Union[Dict[str, Any], Any]]):
+    def __init__(self, parameters: dict[str, dict[str, Any] | Any]):
         self.params = Parameters()
         for k, v in parameters.items():
             if isinstance(v, dict):
@@ -40,13 +40,13 @@ class AnalysisResult(object):
         """
         raise NotImplementedError
 
-    def params_to_dict(self) -> Dict[str, Any]:
+    def params_to_dict(self) -> dict[str, Any]:
         """Get all analysis parameters.
         Returns a dictionary that contains one key per parameter (its name).
         Each value contains all attributes of the parameter object, except
         those whose names start with `_` and those that are callable.
         """
-        ret: Dict[str, Any] = {}
+        ret: dict[str, Any] = {}
         for name, param in self.params.items():
             ret[name] = {}
             for n in dir(param):
@@ -56,7 +56,7 @@ class AnalysisResult(object):
         return ret
 
 
-class Analysis(object):
+class Analysis:
     """Basic analysis object.
 
     Parameters
@@ -68,13 +68,13 @@ class Analysis(object):
         a 1d array of data
     """
 
-    def __init__(self, coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
+    def __init__(self, coordinates: tuple[np.ndarray, ...] | np.ndarray,
                  data: np.ndarray):
         """Constructor of `Analysis`. """
         self.coordinates = coordinates
         self.data = data
 
-    def analyze(self, coordinates: Union[Tuple[np.ndarray, ...], np.ndarray], data: np.ndarray, *args: Any,
+    def analyze(self, coordinates: tuple[np.ndarray, ...] | np.ndarray, data: np.ndarray, *args: Any,
                 **kwargs: Any) -> AnalysisResult:
         """Needs to be implemented by each inheriting class."""
         raise NotImplementedError
