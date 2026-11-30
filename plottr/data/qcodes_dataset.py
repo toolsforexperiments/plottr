@@ -191,7 +191,6 @@ def load_dataset_from(path: str, run_id: int, read_only: bool = True) -> 'DataSe
     """
     initialise_or_create_database_at(path)
     return load_by_id(run_id=run_id, read_only=read_only)
-    return load_by_id(run_id=run_id)
 
 
 def get_runs_from_db(path: str, start: int = 0,

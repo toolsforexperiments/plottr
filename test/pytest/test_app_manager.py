@@ -1,11 +1,16 @@
 """
 Script made to test the app manager
 """
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import numpy as np
 import psutil
+import pytest
 import zmq
 
 from plottr import qtsleep
+from plottr.apps import appmanager
 from plottr.apps.appmanager import AppManager
 from plottr.data.datadict import DataDict, DataDictBase
 from plottr.data.datadict_storage import datadict_to_hdf5
@@ -15,6 +20,43 @@ MODULE = 'plottr.apps.autoplot'
 
 # The function that opens the app.
 FUNC = 'autoplotDDH5App'
+
+
+@pytest.mark.parametrize(
+    ("pyside6", "pyqt6"), [(False, False), (True, False), (False, True)]
+)
+@pytest.mark.parametrize("stopped", [False, True])
+def test_process_monitor_enum_compatibility(
+    monkeypatch: pytest.MonkeyPatch,
+    pyside6: bool,
+    pyqt6: bool,
+    stopped: bool,
+) -> None:
+    """Detect stopped processes with Qt5 aliases and either Qt6 binding."""
+    monitor = appmanager.ProcessMonitor()
+    not_running = object()
+    process = Mock(spec=appmanager.QtCore.QProcess)
+    process.state.return_value = not_running if stopped else object()
+    monitor.processes[7] = process
+    terminated: list[int] = []
+    monitor.processTerminated.connect(terminated.append)
+
+    process_class = (
+        SimpleNamespace(ProcessState=SimpleNamespace(NotRunning=not_running))
+        if pyside6 or pyqt6 else SimpleNamespace(NotRunning=not_running)
+    )
+    monkeypatch.setattr(appmanager, "PYSIDE6", pyside6)
+    monkeypatch.setattr(appmanager, "PYQT6", pyqt6)
+    monkeypatch.setattr(appmanager, "QtCore", SimpleNamespace(QProcess=process_class))
+
+    def finish_iteration(_delay: float) -> None:
+        monitor.quit()
+
+    monkeypatch.setattr(appmanager, "qtsleep", finish_iteration)
+    monitor.run()
+
+    assert terminated == ([7] if stopped else [])
+    assert (7 in monitor.processes) is not stopped
 
 
 def _make_testdata() -> DataDictBase:
