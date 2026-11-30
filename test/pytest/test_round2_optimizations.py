@@ -6,13 +6,18 @@ guess_grid, remove_invalid_entries, Node.process structure deferral,
 complex plot splitting, flatten->ravel.
 """
 import numpy as np
-import pytest
 
 from plottr.data.datadict import (
-    DataDict, MeshgridDataDict, meshgrid_to_datadict, datadict_to_dataframe,
+    DataDict,
+    MeshgridDataDict,
+    datadict_to_dataframe,
+    meshgrid_to_datadict,
 )
-from plottr.utils.num import is_invalid, largest_numtype, guess_grid_from_sweep_direction
-
+from plottr.utils.num import (
+    guess_grid_from_sweep_direction,
+    is_invalid,
+    largest_numtype,
+)
 
 # ===========================================================================
 # is_invalid()
@@ -155,8 +160,8 @@ class TestGuessGrid:
 class TestRemoveInvalidEntries:
     def test_removes_nan_rows(self):
         dd = DataDict(
-            x=dict(values=np.arange(5, dtype=float)),
-            y=dict(values=np.array([1.0, np.nan, 3.0, np.nan, 5.0]), axes=['x']),
+            x={'values': np.arange(5, dtype=float)},
+            y={'values': np.array([1.0, np.nan, 3.0, np.nan, 5.0]), 'axes': ['x']},
         )
         dd.validate()
         dd2 = dd.remove_invalid_entries()
@@ -165,8 +170,8 @@ class TestRemoveInvalidEntries:
 
     def test_preserves_clean_data(self):
         dd = DataDict(
-            x=dict(values=np.arange(10, dtype=float)),
-            y=dict(values=np.arange(10, dtype=float), axes=['x']),
+            x={'values': np.arange(10, dtype=float)},
+            y={'values': np.arange(10, dtype=float), 'axes': ['x']},
         )
         dd.validate()
         dd2 = dd.remove_invalid_entries()
@@ -174,8 +179,8 @@ class TestRemoveInvalidEntries:
 
     def test_removes_none_in_object_array(self):
         dd = DataDict(
-            x=dict(values=np.array([1, 2, 3], dtype=object)),
-            y=dict(values=np.array([1.0, None, 3.0], dtype=object), axes=['x']),
+            x={'values': np.array([1, 2, 3], dtype=object)},
+            y={'values': np.array([1.0, None, 3.0], dtype=object), 'axes': ['x']},
         )
         dd.validate()
         dd2 = dd.remove_invalid_entries()
@@ -191,9 +196,9 @@ class TestRemoveInvalidEntries:
         arrays. Fixed by using np.concatenate instead of np.append.
         """
         dd = DataDict(
-            x=dict(values=np.arange(5, dtype=float)),
-            y=dict(values=np.array([1.0, np.nan, 3.0, np.nan, 5.0]), axes=['x']),
-            z=dict(values=np.array([np.nan, 2.0, np.nan, np.nan, 5.0]), axes=['x']),
+            x={'values': np.arange(5, dtype=float)},
+            y={'values': np.array([1.0, np.nan, 3.0, np.nan, 5.0]), 'axes': ['x']},
+            z={'values': np.array([np.nan, 2.0, np.nan, np.nan, 5.0]), 'axes': ['x']},
         )
         dd.validate()
         dd2 = dd.remove_invalid_entries()
@@ -210,8 +215,8 @@ class TestMeshgridToDatadict:
         y = np.arange(3, dtype=float)
         xx, yy = np.meshgrid(x, y, indexing='ij')
         mesh = MeshgridDataDict(
-            x=dict(values=xx), y=dict(values=yy),
-            z=dict(values=xx*yy, axes=['x', 'y']),
+            x={'values': xx}, y={'values': yy},
+            z={'values': xx*yy, 'axes': ['x', 'y']},
         )
         mesh.validate()
         dd = meshgrid_to_datadict(mesh)
@@ -224,8 +229,8 @@ class TestMeshgridToDatadict:
         xx, yy = np.meshgrid(x, y, indexing='ij')
         zz = xx + yy
         mesh = MeshgridDataDict(
-            x=dict(values=xx), y=dict(values=yy),
-            z=dict(values=zz, axes=['x', 'y']),
+            x={'values': xx}, y={'values': yy},
+            z={'values': zz, 'axes': ['x', 'y']},
         )
         mesh.validate()
         dd = meshgrid_to_datadict(mesh)
@@ -235,8 +240,8 @@ class TestMeshgridToDatadict:
         shape = (3, 4, 2)
         grids = np.meshgrid(*[np.linspace(0, 1, s) for s in shape], indexing='ij')
         mesh = MeshgridDataDict(
-            a=dict(values=grids[0]), b=dict(values=grids[1]), c=dict(values=grids[2]),
-            z=dict(values=np.random.randn(*shape), axes=['a', 'b', 'c']),
+            a={'values': grids[0]}, b={'values': grids[1]}, c={'values': grids[2]},
+            z={'values': np.random.randn(*shape), 'axes': ['a', 'b', 'c']},
         )
         mesh.validate()
         dd = meshgrid_to_datadict(mesh)
@@ -250,8 +255,8 @@ class TestMeshgridToDatadict:
 class TestDatadictToDataframe:
     def test_basic(self):
         dd = DataDict(
-            x=dict(values=np.arange(5, dtype=float)),
-            y=dict(values=np.arange(5, dtype=float) * 2, axes=['x']),
+            x={'values': np.arange(5, dtype=float)},
+            y={'values': np.arange(5, dtype=float) * 2, 'axes': ['x']},
         )
         dd.validate()
         df = datadict_to_dataframe(dd)
@@ -273,9 +278,9 @@ class TestNodeProcessStructure:
         x = np.linspace(0, 1, 5)
         y = np.arange(3, dtype=float)
         xx, yy = np.meshgrid(x, y, indexing='ij')
-        mesh['x'] = dict(values=xx, axes=[])
-        mesh['y'] = dict(values=yy, axes=[])
-        mesh['z'] = dict(values=xx + yy, axes=['x', 'y'])
+        mesh['x'] = {'values': xx, 'axes': []}
+        mesh['y'] = {'values': yy, 'axes': []}
+        mesh['z'] = {'values': xx + yy, 'axes': ['x', 'y']}
         mesh.validate()
 
         fc = linearFlowchart(('n', Node))
@@ -289,15 +294,15 @@ class TestNodeProcessStructure:
         Node.useUi = False; Node.uiClass = None
 
         dd1 = DataDict(
-            x=dict(values=np.arange(5, dtype=float)),
-            y=dict(values=np.arange(5, dtype=float), axes=['x']),
+            x={'values': np.arange(5, dtype=float)},
+            y={'values': np.arange(5, dtype=float), 'axes': ['x']},
         )
         dd1.validate()
 
         dd2 = DataDict(
-            x=dict(values=np.arange(5, dtype=float)),
-            y=dict(values=np.arange(5, dtype=float), axes=['x']),
-            z=dict(values=np.arange(5, dtype=float), axes=['x']),
+            x={'values': np.arange(5, dtype=float)},
+            y={'values': np.arange(5, dtype=float), 'axes': ['x']},
+            z={'values': np.arange(5, dtype=float), 'axes': ['x']},
         )
         dd2.validate()
 
@@ -316,7 +321,11 @@ class TestNodeProcessStructure:
 
 class TestComplexPlotSplit:
     def test_split_produces_correct_items(self):
-        from plottr.plot.base import AutoFigureMaker, PlotDataType, PlotItem, ComplexRepresentation
+        from plottr.plot.base import (
+            AutoFigureMaker,
+            ComplexRepresentation,
+            PlotItem,
+        )
 
         class DummyFM(AutoFigureMaker):
             def makeSubPlots(self, n): return [None]*n
@@ -334,7 +343,7 @@ class TestComplexPlotSplit:
         assert np.allclose(result[1].data[-1], data.imag)
 
     def test_split_real_data_unchanged(self):
-        from plottr.plot.base import AutoFigureMaker, PlotDataType, PlotItem
+        from plottr.plot.base import AutoFigureMaker, PlotItem
 
         class DummyFM(AutoFigureMaker):
             def makeSubPlots(self, n): return [None]*n

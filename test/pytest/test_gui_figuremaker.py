@@ -12,10 +12,10 @@ live under ``test/gui`` (``mpl_figuremaker.py`` and
 import numpy as np
 
 from plottr.plot.base import ComplexRepresentation, PlotDataType
-from plottr.plot.mpl.autoplot import FigureMaker as MPLFigureMaker, PlotType
+from plottr.plot.mpl.autoplot import FigureMaker as MPLFigureMaker
+from plottr.plot.mpl.autoplot import PlotType
 from plottr.plot.mpl.widgets import figureDialog
 from plottr.plot.pyqtgraph.autoplot import FigureMaker as PGFigureMaker
-
 
 # -- matplotlib ----------------------------------------------------------------
 

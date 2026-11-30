@@ -1,8 +1,8 @@
 import numpy as np
 
 from plottr.data.datadict import MeshgridDataDict
-from plottr.node.tools import linearFlowchart
 from plottr.node.filter.correct_offset import SubtractAverage
+from plottr.node.tools import linearFlowchart
 from plottr.utils import num
 
 
@@ -24,9 +24,9 @@ def test_average_subtraction(qtbot):
     zz_ref_avg_y = np.sin(yy) - np.sin(yy).mean()
 
     data = MeshgridDataDict(
-        x = dict(values=xx),
-        y = dict(values=yy),
-        z = dict(values=zz, axes=['x', 'y'])
+        x = {'values': xx},
+        y = {'values': yy},
+        z = {'values': zz, 'axes': ['x', 'y']}
     )
     assert data.validate()
 

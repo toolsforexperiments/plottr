@@ -1,11 +1,11 @@
 import numpy as np
 from xhistogram.core import histogram
 
-from plottr.utils.num import arrays_equal
-from plottr.data.datadict import DataDict, datadict_to_meshgrid
-from plottr.node.tools import linearFlowchart
-from plottr.node.histogram import Histogrammer
 from plottr.apps.autoplot import AutoPlotMainWindow
+from plottr.data.datadict import DataDict, datadict_to_meshgrid
+from plottr.node.histogram import Histogrammer
+from plottr.node.tools import linearFlowchart
+from plottr.utils.num import arrays_equal
 
 
 def _make_testdata(complex: bool = False):
@@ -21,17 +21,17 @@ def _make_testdata(complex: bool = False):
         nn = rr
 
     return datadict_to_meshgrid(DataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        noise=dict(values=nn, axes=['x', 'y', 'z']),
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        noise={'values': nn, 'axes': ['x', 'y', 'z']},
     ))
 
 
 def test_real_histogram(qtbot):
     dataset = _make_testdata()
     assert dataset.validate()
-    hist, edges = histogram(dataset.data_vals('noise'), axis=0, bins=10)
+    hist, _edges = histogram(dataset.data_vals('noise'), axis=0, bins=10)
 
     Histogrammer.useUi = False
     fc = linearFlowchart(('h', Histogrammer))
@@ -52,7 +52,7 @@ def test_imag_histogram(qtbot):
     dataset = _make_testdata(complex=True)
     assert dataset.validate()
     dvals = dataset.data_vals('noise')
-    hist, edges = histogram(dvals.imag, dvals.real, axis=0, bins=10)
+    hist, _edges = histogram(dvals.imag, dvals.real, axis=0, bins=10)
 
     Histogrammer.useUi = False
     fc = linearFlowchart(('h', Histogrammer))
@@ -72,7 +72,7 @@ def test_imag_histogram(qtbot):
 def test_histogram_with_ui(qtbot):
     dataset = _make_testdata()
     assert dataset.validate()
-    hist, edges = histogram(dataset.data_vals('noise'), axis=1, bins=15)
+    hist, _edges = histogram(dataset.data_vals('noise'), axis=1, bins=15)
 
     Histogrammer.useUi = True
     fc = linearFlowchart(('h', Histogrammer))

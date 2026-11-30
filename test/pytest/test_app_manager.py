@@ -1,14 +1,19 @@
 """
 Script made to test the app manager
 """
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import numpy as np
 import psutil
+import pytest
 import zmq
 
-from plottr.data.datadict import DataDictBase, DataDict
-from plottr.data.datadict_storage import datadict_to_hdf5
-from plottr.apps.appmanager import AppManager
 from plottr import qtsleep
+from plottr.apps import appmanager
+from plottr.apps.appmanager import AppManager
+from plottr.data.datadict import DataDict, DataDictBase
+from plottr.data.datadict_storage import datadict_to_hdf5
 
 # Module where the launching function lives.
 MODULE = 'plottr.apps.autoplot'
@@ -17,15 +22,52 @@ MODULE = 'plottr.apps.autoplot'
 FUNC = 'autoplotDDH5App'
 
 
+@pytest.mark.parametrize(
+    ("pyside6", "pyqt6"), [(False, False), (True, False), (False, True)]
+)
+@pytest.mark.parametrize("stopped", [False, True])
+def test_process_monitor_enum_compatibility(
+    monkeypatch: pytest.MonkeyPatch,
+    pyside6: bool,
+    pyqt6: bool,
+    stopped: bool,
+) -> None:
+    """Detect stopped processes with Qt5 aliases and either Qt6 binding."""
+    monitor = appmanager.ProcessMonitor()
+    not_running = object()
+    process = Mock(spec=appmanager.QtCore.QProcess)
+    process.state.return_value = not_running if stopped else object()
+    monitor.processes[7] = process
+    terminated: list[int] = []
+    monitor.processTerminated.connect(terminated.append)
+
+    process_class = (
+        SimpleNamespace(ProcessState=SimpleNamespace(NotRunning=not_running))
+        if pyside6 or pyqt6 else SimpleNamespace(NotRunning=not_running)
+    )
+    monkeypatch.setattr(appmanager, "PYSIDE6", pyside6)
+    monkeypatch.setattr(appmanager, "PYQT6", pyqt6)
+    monkeypatch.setattr(appmanager, "QtCore", SimpleNamespace(QProcess=process_class))
+
+    def finish_iteration(_delay: float) -> None:
+        monitor.quit()
+
+    monkeypatch.setattr(appmanager, "qtsleep", finish_iteration)
+    monitor.run()
+
+    assert terminated == ([7] if stopped else [])
+    assert (7 in monitor.processes) is not stopped
+
+
 def _make_testdata() -> DataDictBase:
     x, y, z = (np.linspace(-5,5,51) for i in range(3))
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     vals = np.exp(-yy**2-zz**2) + np.random.normal(loc=0, size=xx.shape)
     return DataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        vals=dict(values=vals, axes=['x', 'y', 'z'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        vals={'values': vals, 'axes': ['x', 'y', 'z']}
     )
 
 
@@ -201,7 +243,7 @@ def test_pinging_app_from_outside_manager(qtbot, tmp_path):
 
     context = zmq.Context()
     socket = context.socket(zmq.REQ)
-    socket.connect(f'tcp://127.0.0.1:12345')
+    socket.connect('tcp://127.0.0.1:12345')
 
     socket.send_pyobj("ping")
     reply = socket.recv_pyobj()
@@ -226,9 +268,9 @@ def test_getting_values(qtbot, tmp_path):
 
     context = zmq.Context()
     socket = context.socket(zmq.REQ)
-    socket.connect(f'tcp://127.0.0.1:12345')
+    socket.connect('tcp://127.0.0.1:12345')
 
-    socket.send_pyobj(tuple(["fc", 'getOutput', None]))
+    socket.send_pyobj(("fc", 'getOutput', None))
     reply = socket.recv_pyobj()
 
 

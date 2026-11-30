@@ -1,7 +1,7 @@
-from typing import Tuple, Any, Union, Dict
+from typing import Any
 
-import numpy as np
 import lmfit
+import numpy as np
 
 from ..base import Analysis, AnalysisResult
 
@@ -22,14 +22,14 @@ class Fit(Analysis):
     def model(*arg: Any, **kwarg: Any) -> np.ndarray:
         raise NotImplementedError
 
-    def analyze(self, coordinates: Union[Tuple[np.ndarray, ...], np.ndarray], data: np.ndarray,
-                dry: bool = False, params: Dict[str, Any] = {}, *args: Any, **fit_kwargs: Any) -> FitResult:
+    def analyze(self, coordinates: tuple[np.ndarray, ...] | np.ndarray, data: np.ndarray,
+                dry: bool = False, params: dict[str, Any] | None = None, *args: Any, **fit_kwargs: Any) -> FitResult:
         model = lmfit.model.Model(self.model)
 
         _params = lmfit.Parameters()
         for pn, pv in self.guess(coordinates, data).items():
             _params.add(pn, value=pv)
-        for pn, pv in params.items():
+        for pn, pv in (params if params is not None else {}).items():
             if isinstance(pv, lmfit.Parameter):
                 _params[pn] = pv
             else:
@@ -44,6 +44,6 @@ class Fit(Analysis):
         return FitResult(lmfit_result)
 
     @staticmethod
-    def guess(coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
-              data: np.ndarray) -> Dict[str, Any]:
+    def guess(coordinates: tuple[np.ndarray, ...] | np.ndarray,
+              data: np.ndarray) -> dict[str, Any]:
         raise NotImplementedError

@@ -3,9 +3,8 @@ import time
 
 import numpy as np
 import pytest
-from packaging import version
-
 import qcodes as qc
+from packaging import version
 from qcodes.dataset import (
     InterDependencies_,
     Measurement,
@@ -17,15 +16,35 @@ from qcodes.dataset import (
 from qcodes.parameters import ParamSpecBase
 
 from plottr.data.datadict import DataDict
-from plottr.utils import testdata
-from plottr.node.tools import linearFlowchart
 from plottr.data.qcodes_dataset import (
     QCodesDSLoader,
-    get_ds_structure,
-    get_ds_info,
-    get_runs_from_db,
+    _split_timestamp,
     ds_to_datadict,
-    _split_timestamp)
+    get_ds_info,
+    get_ds_structure,
+    get_runs_from_db,
+)
+from plottr.node.tools import linearFlowchart
+from plottr.utils import testdata
+
+
+def test_no_data_message_logs_unreadable_export_metadata(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Keep the no-data explanation while reporting broken export metadata."""
+    from unittest.mock import Mock, PropertyMock
+
+    from plottr.apps.autoplot import _no_data_message
+
+    dataset = Mock(run_id=7, guid="", running=False)
+    type(dataset).export_info = PropertyMock(side_effect=ValueError("broken metadata"))
+
+    with caplog.at_level("DEBUG", logger="plottr.apps.autoplot"):
+        message = _no_data_message(dataset)
+
+    assert "No data available for run 7" in message
+    assert "Could not inspect dataset export paths" in caplog.text
+    assert "broken metadata" in caplog.text
 
 
 @pytest.fixture(scope='function')
@@ -92,11 +111,11 @@ def test_load_2dsoftsweep(experiment):
 
     # check that unused parameters don't mess with
     m.register_custom_parameter('foo')
-    dd_expected = DataDict(x=dict(values=np.array([]), unit='cm'),
-                           y=dict(values=np.array([])))
+    dd_expected = DataDict(x={'values': np.array([]), 'unit': 'cm'},
+                           y={'values': np.array([])})
     for n in range(N):
         m.register_custom_parameter(f'z_{n}', setpoints=['x', 'y'])
-        dd_expected[f'z_{n}'] = dict(values=np.array([]), axes=['x', 'y'])
+        dd_expected[f'z_{n}'] = {'values': np.array([]), 'axes': ['x', 'y']}
     dd_expected.validate()
 
     with m.run() as datasaver:
@@ -121,11 +140,11 @@ def test_load_2dsoftsweep_known_shape(experiment):
 
     # check that unused parameters don't mess with
     m.register_custom_parameter('foo')
-    dd_expected = DataDict(x=dict(values=np.array([]), unit='cm'),
-                           y=dict(values=np.array([])))
+    dd_expected = DataDict(x={'values': np.array([]), 'unit': 'cm'},
+                           y={'values': np.array([])})
     for n in range(N):
         m.register_custom_parameter(f'z_{n}', setpoints=['x', 'y'])
-        dd_expected[f'z_{n}'] = dict(values=np.array([]), axes=['x', 'y'])
+        dd_expected[f'z_{n}'] = {'values': np.array([]), 'axes': ['x', 'y']}
     dd_expected.validate()
 
     shape = (3, 3)
@@ -213,7 +232,7 @@ def test_split_timestamp_timezone_aware_rendered_in_local_time():
     # ``datetime.fromtimestamp`` (a different code path than the helper), and
     # verify the helper agrees for the same instant given in different offsets.
     utc_instant = datetime.datetime(2026, 7, 31, 8, 27, 25,
-                                    tzinfo=datetime.timezone.utc)
+                                    tzinfo=datetime.UTC)
     local = datetime.datetime.fromtimestamp(utc_instant.timestamp())
     expected = (local.strftime("%Y-%m-%d"), local.strftime("%H:%M:%S"))
 
@@ -238,7 +257,7 @@ def test_split_timestamp_timezone_aware_crosses_date_boundary(monkeypatch):
     time.tzset()
     try:
         utc_instant = datetime.datetime(2026, 7, 31, 23, 30, 0,
-                                        tzinfo=datetime.timezone.utc)
+                                        tzinfo=datetime.UTC)
         local = datetime.datetime.fromtimestamp(utc_instant.timestamp())
         expected = (local.strftime("%Y-%m-%d"), local.strftime("%H:%M:%S"))
 
@@ -338,11 +357,11 @@ def test_update_qcloader(qtbot, empty_db_path):
     m = Measurement(exp=exp)
     m.register_custom_parameter('x')
     m.register_custom_parameter('y')
-    dd_expected = DataDict(x=dict(values=np.array([])),
-                           y=dict(values=np.array([])))
+    dd_expected = DataDict(x={'values': np.array([])},
+                           y={'values': np.array([])})
     for n in range(N):
         m.register_custom_parameter(f'z_{n}', setpoints=['x', 'y'])
-        dd_expected[f'z_{n}'] = dict(values=np.array([]), axes=['x', 'y'])
+        dd_expected[f'z_{n}'] = {'values': np.array([]), 'axes': ['x', 'y']}
     dd_expected.validate()
 
     # setting up the flowchart
@@ -392,7 +411,7 @@ def _make_qcodes_db_with_runs(db_path: str, n_runs: int = 1) -> str:
     """Helper: create a QCodes DB with n_runs simple numeric datasets."""
 
     initialise_or_create_database_at(db_path)
-    exp = load_or_create_experiment("test_exp", sample_name="test_sample")
+    _exp = load_or_create_experiment("test_exp", sample_name="test_sample")
     p_x = ParamSpecBase("x", "numeric")
     p_y = ParamSpecBase("y", "numeric")
     interdeps = InterDependencies_(dependencies={p_y: (p_x,)})
@@ -413,6 +432,7 @@ class TestRecordsCounter:
     def test_counts_result_rows(self, tmp_path):
         """Overview should count rows from the results table."""
         import sqlite3
+
         from plottr.data.qcodes_db_overview import get_db_overview
 
         db_path = str(tmp_path / "test.db")
@@ -426,12 +446,9 @@ class TestRecordsCounter:
                 (run_id,)
             ).fetchone()
             if row and row[0]:
-                try:
-                    actual = conn.execute(
-                        f'SELECT COUNT(*) FROM "{row[0]}"'
-                    ).fetchone()[0]
-                except Exception:
-                    continue
+                actual = conn.execute(
+                    f'SELECT COUNT(*) FROM "{row[0]}"'
+                ).fetchone()[0]
                 assert info['records'] == actual, \
                     f"Run {run_id}: overview={info['records']}, actual={actual}"
         conn.close()
@@ -439,6 +456,7 @@ class TestRecordsCounter:
     def test_records_from_shapes(self):
         """Shape info in run_description should produce correct count."""
         import json
+
         from plottr.data._qcodes_db_overview import _records_from_run_description
 
         desc = json.dumps({"version": 3, "shapes": {"dep1": [100, 50]}})
@@ -465,7 +483,7 @@ class TestDatasetRefresh:
 
         # Add a third run
         initialise_or_create_database_at(db_path)
-        exp = load_or_create_experiment("test_exp2", sample_name="s2")
+        _exp = load_or_create_experiment("test_exp2", sample_name="s2")
         p_x = ParamSpecBase("x", "numeric")
         p_y = ParamSpecBase("y", "numeric")
         interdeps = InterDependencies_(dependencies={p_y: (p_x,)})
@@ -612,7 +630,9 @@ class TestBackendPersistence:
         the user's real preferences."""
         from plottr import QtCore
         from plottr.apps.inspectr import (
-            _QSETTINGS_ORG, _QSETTINGS_APP, _BACKEND_SETTING_KEY,
+            _BACKEND_SETTING_KEY,
+            _QSETTINGS_APP,
+            _QSETTINGS_ORG,
         )
         # Force INI format in a temp scope so the test is isolated
         QtCore.QCoreApplication.setOrganizationName("plottr-test")
@@ -625,7 +645,8 @@ class TestBackendPersistence:
     def test_save_and_load_backend_choice(self):
         """Saved backend should be returned by _load_saved_backend."""
         from plottr.apps.inspectr import (
-            _load_saved_backend, _save_backend_choice,
+            _load_saved_backend,
+            _save_backend_choice,
         )
         assert _load_saved_backend() is None
         _save_backend_choice("pyqtgraph")
@@ -637,8 +658,10 @@ class TestBackendPersistence:
         """Invalid saved value should not be returned."""
         from plottr import QtCore
         from plottr.apps.inspectr import (
-            _load_saved_backend, _QSETTINGS_ORG, _QSETTINGS_APP,
             _BACKEND_SETTING_KEY,
+            _QSETTINGS_APP,
+            _QSETTINGS_ORG,
+            _load_saved_backend,
         )
         settings = QtCore.QSettings(_QSETTINGS_ORG, _QSETTINGS_APP)
         settings.setValue(_BACKEND_SETTING_KEY, "not-a-backend")
@@ -650,7 +673,9 @@ class TestBackendPersistence:
         import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from plottr.apps.inspectr import (
-            QCodesDBInspector, _save_backend_choice, _get_plot_backends,
+            QCodesDBInspector,
+            _get_plot_backends,
+            _save_backend_choice,
         )
 
         db_path = str(tmp_path / "test.db")
@@ -673,7 +698,8 @@ class TestBackendPersistence:
         import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from plottr.apps.inspectr import (
-            QCodesDBInspector, _load_saved_backend,
+            QCodesDBInspector,
+            _load_saved_backend,
         )
 
         db_path = str(tmp_path / "test.db")
@@ -701,7 +727,6 @@ class TestNoDataAvailable:
     def _make_dataset_without_data(self, db_path: str) -> int:
         """Create a qcodes dataset whose data file is then deleted,
         leaving a metadata-only entry in the SQLite DB."""
-        import os
 
         initialise_or_create_database_at(db_path)
         load_or_create_experiment("metadata_only_exp", sample_name="s")
@@ -723,8 +748,9 @@ class TestNoDataAvailable:
         """ds_to_datadicts should not raise KeyError when cache is empty
         or missing parameters (e.g., when the .nc data file is missing
         for a metadata-only DB)."""
-        from plottr.data.qcodes_dataset import ds_to_datadicts
         from unittest.mock import patch
+
+        from plottr.data.qcodes_dataset import ds_to_datadicts
 
         db_path = str(tmp_path / "test.db")
         run_id = self._make_dataset_without_data(db_path)
@@ -740,9 +766,11 @@ class TestNoDataAvailable:
     def test_ds_to_datadicts_skips_partial_data(self, tmp_path):
         """ds_to_datadicts should skip dependents whose tree is missing
         from the cache, rather than crashing."""
-        from plottr.data.qcodes_dataset import ds_to_datadicts
         from unittest.mock import patch
+
         import numpy as np
+
+        from plottr.data.qcodes_dataset import ds_to_datadicts
 
         db_path = str(tmp_path / "test.db")
         run_id = self._make_dataset_without_data(db_path)
@@ -769,7 +797,7 @@ class TestNoDataAvailable:
         db_path = str(tmp_path / "test.db")
         run_id = self._make_dataset_without_data(db_path)
 
-        fc, win = autoplotQcodesDataset(pathAndId=(db_path, run_id))
+        _fc, win = autoplotQcodesDataset(pathAndId=(db_path, run_id))
         qtbot.addWidget(win)
 
         status = win.statusBar().currentMessage()

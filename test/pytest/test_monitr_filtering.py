@@ -11,16 +11,14 @@ First version of filtering testing suite. For now the rules of filtering are:
 """
 import os
 import shutil
+from pathlib import Path
+
 import numpy as np
 
-from pathlib import Path
-from typing import Tuple, List
-
 from plottr import QtCore
+from plottr.apps.monitr import FileModel, FilterWorker
 from plottr.data.datadict import DataDict
-from plottr.apps.monitr import FilterWorker, FileModel
 from plottr.data.datadict_storage import datadict_to_hdf5
-
 
 FOLDER_PATH = Path(r'C:\Users\Msmt\Documents\Python Scripts\watchdog_testing_data\automatic_file_creation')
 
@@ -48,9 +46,9 @@ def generate_data(file_size, file_path=None, ret=False) -> DataDict:
     z = np.sqrt(xv**2 + yv**2)
 
     datadict = DataDict()
-    datadict['x'] = dict(axes=[])
-    datadict['y'] = dict(axes=[])
-    datadict['z'] = dict(axes=['x', 'y'])
+    datadict['x'] = {'axes': []}
+    datadict['y'] = {'axes': []}
+    datadict['z'] = {'axes': ['x', 'y']}
 
     datadict.add_data(x=xv, y=yv, z=z)
 
@@ -59,7 +57,7 @@ def generate_data(file_size, file_path=None, ret=False) -> DataDict:
         datadict_to_hdf5(datadict=datadict, path=os.path.join(os.path.abspath(os.getcwd()), 'data.ddh5'))
         return datadict
     else:
-        root, ext = os.path.splitext(file_path)
+        _root, ext = os.path.splitext(file_path)
         if ext == '':
             file_path = os.path.join(file_path, 'data.ddh5')
         datadict_to_hdf5(datadict=datadict, path=file_path)
@@ -67,7 +65,7 @@ def generate_data(file_size, file_path=None, ret=False) -> DataDict:
             return datadict
 
 
-def generate_file_structure(folder_path=None) -> Tuple[List[Path], List[Path], FileModel]:
+def generate_file_structure(folder_path=None) -> tuple[list[Path], list[Path], FileModel]:
     if folder_path.is_dir():
         shutil.rmtree(folder_path)
         folder_path.mkdir()
@@ -95,7 +93,7 @@ def test_only_ddh5_files(tmp_path, qtbot):
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
     queries = []
-    allowed_list, queries_dict = filter_worker.filter_items(model, False, False, '', queries)
+    allowed_list, _queries_dict = filter_worker.filter_items(model, False, False, '', queries)
 
     paths = [item for item in allowed_list]
     assert sorted(folder_paths + days_paths) == sorted(paths)
@@ -118,7 +116,7 @@ def test_same_tag_in_2_datasets(tmp_path, qtbot):
     queries = 't:favorite'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
 
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
@@ -160,7 +158,7 @@ def test_2_different_children_tags(tmp_path, qtbot):
     queries = 't:'
     tag_queries = []
     star_status, trash_status = False, False
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(combined_results) == sorted(paths)
 
@@ -172,7 +170,7 @@ def test_2_different_children_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:favorite'
-    favorite_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    favorite_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in favorite_allowed_list]
     assert sorted(favorite_results) == sorted(paths)
 
@@ -184,7 +182,7 @@ def test_2_different_children_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:invalid'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(invalid_results) == sorted(paths)
 
@@ -196,7 +194,7 @@ def test_2_different_children_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:favorite, t:invalid'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(both_tags) == sorted(paths)
 
@@ -208,7 +206,7 @@ def test_2_different_children_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:other tag'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert [] == sorted(paths)
 
@@ -224,7 +222,7 @@ def test_parent_folder_with_tags(qtbot, tmp_path):
 
     fav_path = days_paths[0].joinpath('favorite.tag')
     with open(fav_path, 'w') as f:
-        f.write(f'this is a fav')
+        f.write('this is a fav')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -232,7 +230,7 @@ def test_parent_folder_with_tags(qtbot, tmp_path):
     queries = 't:favorite'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -273,7 +271,7 @@ def test_2_different_parent_tags(tmp_path, qtbot):
     queries = 't:'
     tag_queries = []
     star_status, trash_status = False, False
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(combined_results) == sorted(paths)
 
@@ -285,7 +283,7 @@ def test_2_different_parent_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:favorite'
-    favorite_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    favorite_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in favorite_allowed_list]
     assert sorted(favorite_results) == sorted(paths)
 
@@ -297,7 +295,7 @@ def test_2_different_parent_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:invalid'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(invalid_results) == sorted(paths)
 
@@ -309,7 +307,7 @@ def test_2_different_parent_tags(tmp_path, qtbot):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     queries = 't:favorite, t:invalid'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert sorted(both_tags) == sorted(paths)
 
@@ -322,7 +320,7 @@ def test_2_different_parent_tags(tmp_path, qtbot):
 
 
     queries = 't:other tag'
-    invalid_allowed_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    invalid_allowed_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in invalid_allowed_list]
     assert [] == sorted(paths)
 
@@ -339,7 +337,7 @@ def test_staring_child_items(qtbot, tmp_path):
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -347,7 +345,7 @@ def test_staring_child_items(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -366,10 +364,10 @@ def test_2_starred_children_1_tagged(qtbot, tmp_path):
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     with open(folder_paths[4].joinpath('favorite.tag'), 'w') as f:
-        f.write(f'this is a fav')
+        f.write('this is a fav')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -377,7 +375,7 @@ def test_2_starred_children_1_tagged(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders + [folder_paths[5]]) == sorted(paths)
 
@@ -391,7 +389,7 @@ def test_2_starred_children_1_tagged(qtbot, tmp_path):
     queries = 't:favorite'
     tag_queries = []
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -411,7 +409,7 @@ def test_starring_parent_items(qtbot, tmp_path):
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -419,7 +417,7 @@ def test_starring_parent_items(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -434,7 +432,7 @@ def test_starring_parent_items(qtbot, tmp_path):
     queries = 't:__star__'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -455,10 +453,10 @@ def test_parent_starring_and_child_tags(qtbot, tmp_path):
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     with open(tagged_folder.joinpath('favorite.tag'), 'w') as f:
-        f.write(f'this is a fav')
+        f.write('this is a fav')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -467,7 +465,7 @@ def test_parent_starring_and_child_tags(qtbot, tmp_path):
     queries = ''
     tag_queries = ['favorite']
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert [] == sorted(paths)
 
@@ -476,10 +474,10 @@ def test_parent_starring_and_child_tags(qtbot, tmp_path):
         assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
     with open(tagged_folder.joinpath('__star__.tag'), 'w') as f:
-        f.write(f'this is a fav')
+        f.write('this is a fav')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -498,10 +496,10 @@ def test_2_starred_parent_one_tagged(qtbot, tmp_path):
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     with open(days_paths[0].joinpath('favorite.tag'), 'w') as f:
-        f.write(f'this is a fav')
+        f.write('this is a fav')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -509,7 +507,7 @@ def test_2_starred_parent_one_tagged(qtbot, tmp_path):
     queries = 't:favorite'
     tag_queries = []
     star_status, trash_status = True, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -522,7 +520,7 @@ def test_2_starred_parent_one_tagged(qtbot, tmp_path):
 
     queries = ''
     tag_queries = ['favorite']
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -541,7 +539,7 @@ def test_trash_child_items(qtbot, tmp_path):
 
     for path in trashed_folders:
         with open(path.joinpath('__trash__.tag'), 'w') as f:
-            f.write(f'this is a trash')
+            f.write('this is a trash')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -549,7 +547,7 @@ def test_trash_child_items(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = False, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -569,7 +567,7 @@ def test_trash_parent_items(qtbot, tmp_path):
 
     for path in trashed_folders:
         with open(path.joinpath('__trash__.tag'), 'w') as f:
-            f.write(f'this is a trash')
+            f.write('this is a trash')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -577,7 +575,7 @@ def test_trash_parent_items(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = False, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -597,10 +595,10 @@ def test_trash_parent_with_star_children(qtbot, tmp_path):
     allowed_folders = []
 
     with open(trashed_folder.joinpath('__trash__.tag'), 'w') as f:
-        f.write(f'this is a trash')
+        f.write('this is a trash')
 
     with open(starred_folder.joinpath('__star__.tag'), 'w') as f:
-        f.write(f'this is a star')
+        f.write('this is a star')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -608,7 +606,7 @@ def test_trash_parent_with_star_children(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = True, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -621,7 +619,7 @@ def test_trash_parent_with_star_children(qtbot, tmp_path):
 
     queries = 't:__star__'
     star_status, trash_status = False, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -642,10 +640,10 @@ def test_star_parent_with_trash_child(qtbot, tmp_path):
     allowed_folders = [days_paths[0], folder_paths[0], folder_paths[2]]
 
     with open(trashed_folder.joinpath('__trash__.tag'), 'w') as f:
-            f.write(f'this is a trash')
+            f.write('this is a trash')
 
     with open(starred_folder.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -653,7 +651,7 @@ def test_star_parent_with_trash_child(qtbot, tmp_path):
     queries = ''
     tag_queries = []
     star_status, trash_status = True, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -667,7 +665,7 @@ def test_star_parent_with_trash_child(qtbot, tmp_path):
 
     queries = 't:__star__'
     star_status, trash_status = False, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -689,10 +687,10 @@ def test_2_children_with_tags_1_is_trashed(qtbot, tmp_path):
 
     for path in tagged_folders:
         with open(path.joinpath('favorite.tag'), 'w') as f:
-            f.write(f'this is a fave')
+            f.write('this is a fave')
 
     with open(trashed_folder.joinpath('__trash__.tag'), 'w') as f:
-        f.write(f'this is a star')
+        f.write('this is a star')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     filter_worker = FilterWorker()
@@ -700,7 +698,7 @@ def test_2_children_with_tags_1_is_trashed(qtbot, tmp_path):
     queries = 't:favorite'
     tag_queries = []
     star_status, trash_status = False, True
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -713,7 +711,7 @@ def test_2_children_with_tags_1_is_trashed(qtbot, tmp_path):
 
     queries = ''
     tag_queries = ['favorite']
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -725,7 +723,7 @@ def test_2_children_with_tags_1_is_trashed(qtbot, tmp_path):
             assert not FilterWorker.is_item_shown(item, queries, tag_queries, star_status, trash_status)
 
 def test_name_of_child(qtbot, tmp_path):
-    folder_path, days_paths, folder_paths = generate_file_structure(tmp_path)
+    folder_path, days_paths, _folder_paths = generate_file_structure(tmp_path)
 
     unique_named_path = days_paths[0].joinpath('pretty_folder')
     allowed_folders = [unique_named_path, days_paths[0]]
@@ -739,7 +737,7 @@ def test_name_of_child(qtbot, tmp_path):
     queries = 'pretty'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -752,7 +750,7 @@ def test_name_of_child(qtbot, tmp_path):
 
 
 def test_name_of_parent_and_name_of_nested_child(qtbot, tmp_path):
-    folder_path, days_paths, folder_paths = generate_file_structure(tmp_path)
+    folder_path, days_paths, _folder_paths = generate_file_structure(tmp_path)
 
     unique_named_path = days_paths[0].joinpath('pretty_folder')
     child_inside = unique_named_path.joinpath('a_lonely_child')
@@ -769,7 +767,7 @@ def test_name_of_parent_and_name_of_nested_child(qtbot, tmp_path):
     queries = 'pretty'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -783,7 +781,7 @@ def test_name_of_parent_and_name_of_nested_child(qtbot, tmp_path):
     queries = 'lonely'
     tag_queries = []
     star_status, trash_status = False, False
-    filtered_list, queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, star_status, trash_status, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(allowed_folders) == sorted(paths)
 
@@ -814,19 +812,19 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     for path in trashed_folders:
         with open(path.joinpath('__trash__.tag'), 'w') as f:
-            f.write(f'this is a trash')
+            f.write('this is a trash')
 
     for path in starred_folders:
         with open(path.joinpath('__star__.tag'), 'w') as f:
-            f.write(f'this is a star')
+            f.write('this is a star')
 
     for path in favorite_tag:
         with open(path.joinpath('favorite.tag'), 'w') as f:
-            f.write(f'this is a fave')
+            f.write('this is a fave')
 
     for path in coffee_tag:
         with open(path.joinpath('coffee.tag'), 'w') as f:
-            f.write(f'this is a cofee')
+            f.write('this is a cofee')
 
     days_paths_copy = days_paths.copy()
     days_paths_copy.pop(1)
@@ -838,7 +836,7 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = ''
     tag_queries = []
-    filtered_list, queries_dict = filter_worker.filter_items(model, False, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, False, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(trash_hidden_allowed) == sorted(paths)
 
@@ -848,13 +846,13 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = 't:coffee'
     tag_queries = []
-    filtered_list, queries_dict = filter_worker.filter_items(model, False, False, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, False, False, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(coffee_only_allowed) == sorted(paths)
 
     queries = ''
     tag_queries = ['coffee']
-    filtered_list, queries_dict = filter_worker.filter_items(model, False, False, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, False, False, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(coffee_only_allowed) == sorted(paths)
 
@@ -863,7 +861,7 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = ''
     tag_queries = ['coffee']
-    filtered_list, queries_dict = filter_worker.filter_items(model, False, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, False, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(coffee_only_allowed) == sorted(paths)
 
@@ -872,7 +870,7 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = ''
     tag_queries = ['']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(star_only_allowed) == sorted(paths)
 
@@ -881,13 +879,13 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = 't:coffee'
     tag_queries = ['']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(coffee_and_star_allowed) == sorted(paths)
 
     queries = ''
     tag_queries = ['coffee']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, False, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(coffee_and_star_allowed) == sorted(paths)
 
@@ -896,7 +894,7 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = ''
     tag_queries = ['']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(star_and_trash_allowed) == sorted(paths)
 
@@ -904,7 +902,7 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = 't:coffee'
     tag_queries = []
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(star_trash_coffee_allowed) == sorted(paths)
 
@@ -912,19 +910,19 @@ def test_combination_of_star_trash_tags(qtbot, tmp_path):
 
     queries = 't:coffee'
     tag_queries = ['favorite']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(star_trash_coffee_favorite_allowed) == sorted(paths)
 
     queries = 't:favorite'
     tag_queries = ['coffee']
-    filtered_list, queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
+    filtered_list, _queries_dict = filter_worker.filter_items(model, True, True, queries, tag_queries)
     paths = [item for item in filtered_list]
     assert sorted(star_trash_coffee_favorite_allowed) == sorted(paths)
 
 
 def test_are_parents_trash_function(qtbot, tmp_path):
-    folder_path, days_paths, folder_paths = generate_file_structure(tmp_path)
+    folder_path, days_paths, _folder_paths = generate_file_structure(tmp_path)
 
     unique_named_path = days_paths[0].joinpath('pretty_folder')
     child_inside = unique_named_path.joinpath('a_lonely_child')
@@ -939,7 +937,7 @@ def test_are_parents_trash_function(qtbot, tmp_path):
     assert not FilterWorker._are_parents_trash(item)
 
     with open(days_paths[0].joinpath('__trash__.tag'), 'w') as f:
-        f.write(f'this is a trash')
+        f.write('this is a trash')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     item = model.main_dictionary[child_inside]
@@ -947,20 +945,20 @@ def test_are_parents_trash_function(qtbot, tmp_path):
 
 
 def test_item_query_check(qtbot, tmp_path):
-    folder_path, days_paths, folder_paths = generate_file_structure(tmp_path)
+    folder_path, days_paths, _folder_paths = generate_file_structure(tmp_path)
 
     unique_named_path = days_paths[0].joinpath('pretty_folder')
     unique_named_path.mkdir()
     generate_data(0.001, unique_named_path)
 
     with open(unique_named_path.joinpath('markdown_file.md'), 'w') as f:
-        f.write(f'this is a markdown file')
+        f.write('this is a markdown file')
 
     with open(unique_named_path.joinpath('image_file.jpg'), 'w') as f:
-        f.write(f'this is an image')
+        f.write('this is an image')
 
     with open(unique_named_path.joinpath('json_file.json'), 'w') as f:
-        f.write(f'this is a json file')
+        f.write('this is a json file')
 
     model = FileModel(str(folder_path), 0, 2, watcher_on=False)
     item = model.main_dictionary[unique_named_path]

@@ -1,11 +1,11 @@
+import os
+
 import matplotlib.pyplot as plt
 import numpy as np
-import os
-import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from plottr.data.datadict import MeshgridDataDict, DataDict
+from plottr.data.datadict import DataDict, MeshgridDataDict
 from plottr.plot.mpl.plotting import PlotType, colorplot2d
 
 
@@ -15,7 +15,7 @@ def test_colorplot2d_scatter_rgba_error():
     z arrays as rgb(a) colors.
 
     """
-    fig, ax = plt.subplots(1, 1)
+    _fig, ax = plt.subplots(1, 1)
     x = np.array([[0.0, 11.11111111, 22.22222222, 33.33333333]])
     y = np.array(
         [
@@ -45,8 +45,8 @@ def _make_asymmetric_meshgrid():
     xx, yy = np.meshgrid(x, y, indexing='ij')
     zz = xx + 100 * yy
     dd = MeshgridDataDict(
-        z=dict(values=zz, axes=['x', 'y']),
-        x=dict(values=xx), y=dict(values=yy),
+        z={"values": zz, "axes": ['x', 'y']},
+        x={"values": xx}, y={"values": yy},
     )
     dd.validate()
     return dd, xx, yy, zz
@@ -67,8 +67,8 @@ class TestAxisOrientation:
         assert plot.img.image.shape == (5, 3)
 
     def test_pyqtgraph_image_rect(self, qtbot):
-        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
         from plottr import QtCore
+        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
         _, xx, yy, zz = _make_asymmetric_meshgrid()
         plot = PlotWithColorbar()
         qtbot.addWidget(plot)
@@ -96,8 +96,8 @@ class TestAxisOrientation:
     def test_pyqtgraph_orientation_matches_mpl(self, qtbot):
         """The pixel that pyqtgraph and matplotlib place at the bottom-left
         corner must encode the same (x, y) data location."""
-        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
         from plottr.plot.mpl.plotting import plotImage
+        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
         _, xx, yy, zz = _make_asymmetric_meshgrid()
 
         fig, ax = plt.subplots()
@@ -127,8 +127,8 @@ class TestAxisOrientation:
         to y. ``XYSelector`` reorders the axes; the plot backend must not
         re-introduce a transpose.
         """
-        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
         from plottr.node.dim_reducer import XYSelector
+        from plottr.plot.pyqtgraph.plots import PlotWithColorbar
 
         n_a, n_b = 7, 4
         a = np.linspace(0, 6, n_a)
@@ -139,8 +139,8 @@ class TestAxisOrientation:
         zz = bi * 1000 + ai                          # encodes (b_idx, a_idx)
 
         dd = MeshgridDataDict(
-            signal=dict(values=zz, axes=['a', 'b']),
-            a=dict(values=aa), b=dict(values=bb),
+            signal={"values": zz, "axes": ['a', 'b']},
+            a={"values": aa}, b={"values": bb},
         )
         dd.validate()
 
@@ -184,7 +184,7 @@ class TestComplexSplitting:
     def _make_complex_1d():
         x = np.linspace(0, 10, 50)
         z = np.sin(x) + 1j * np.cos(x)
-        dd = DataDict(z=dict(values=z, axes=['x']), x=dict(values=x))
+        dd = DataDict(z={"values": z, "axes": ['x']}, x={"values": x})
         dd.validate()
         return dd
 
@@ -192,7 +192,12 @@ class TestComplexSplitting:
         assert np.iscomplexobj(self._make_complex_1d().data_vals('z'))
 
     def test_split_real(self):
-        from plottr.plot.base import ComplexRepresentation, PlotItem, PlotDataType, AutoFigureMaker
+        from plottr.plot.base import (
+            AutoFigureMaker,
+            ComplexRepresentation,
+            PlotDataType,
+            PlotItem,
+        )
         dd = self._make_complex_1d()
         item = PlotItem([dd.data_vals('x'), dd.data_vals('z')], 0, 0,
                          PlotDataType.line1d, ['x', 'z'], None)
@@ -203,7 +208,12 @@ class TestComplexSplitting:
         assert not np.iscomplexobj(result[0].data[-1])
 
     def test_split_real_and_imag(self):
-        from plottr.plot.base import ComplexRepresentation, PlotItem, PlotDataType, AutoFigureMaker
+        from plottr.plot.base import (
+            AutoFigureMaker,
+            ComplexRepresentation,
+            PlotDataType,
+            PlotItem,
+        )
         dd = self._make_complex_1d()
         z = dd.data_vals('z')
         item = PlotItem([dd.data_vals('x'), z], 0, 0,
@@ -216,7 +226,12 @@ class TestComplexSplitting:
         np.testing.assert_array_equal(result[1].data[-1], z.imag)
 
     def test_split_mag_and_phase(self):
-        from plottr.plot.base import ComplexRepresentation, PlotItem, PlotDataType, AutoFigureMaker
+        from plottr.plot.base import (
+            AutoFigureMaker,
+            ComplexRepresentation,
+            PlotDataType,
+            PlotItem,
+        )
         dd = self._make_complex_1d()
         z = dd.data_vals('z')
         item = PlotItem([dd.data_vals('x'), z], 0, 0,
@@ -242,8 +257,8 @@ class TestMplFirstPlot:
         y = np.linspace(0, 5, 8)
         xx, yy = np.meshgrid(x, y, indexing='ij')
         data = MeshgridDataDict(
-            z=dict(values=xx**2 + yy, axes=['x', 'y']),
-            x=dict(values=xx), y=dict(values=yy),
+            z={"values": xx**2 + yy, "axes": ['x', 'y']},
+            x={"values": xx}, y={"values": yy},
         )
         w.setData(data)
         assert w.plotType is not PlotType.empty
@@ -254,7 +269,7 @@ class TestMplFirstPlot:
         qtbot.addWidget(w)
         x = np.linspace(0, 10, 50)
         data = MeshgridDataDict(
-            y=dict(values=np.sin(x), axes=['x']), x=dict(values=x),
+            y={"values": np.sin(x), "axes": ['x']}, x={"values": x},
         )
         w.setData(data)
         assert w.plotType is not PlotType.empty
@@ -267,8 +282,8 @@ class TestMplFirstPlot:
         y = np.linspace(0, 5, 8)
         xx, yy = np.meshgrid(x, y, indexing='ij')
         data = MeshgridDataDict(
-            z=dict(values=xx**2 + yy, axes=['x', 'y']),
-            x=dict(values=xx), y=dict(values=yy),
+            z={"values": xx**2 + yy, "axes": ['x', 'y']},
+            x={"values": xx}, y={"values": yy},
         )
         w.setData(data)
         t1 = w.plotType
@@ -286,7 +301,7 @@ class TestPyqtgraphComplexModes:
         x = np.linspace(0, 10, 50)
         z = np.sin(x) + 1j * np.cos(x)
         return MeshgridDataDict(
-            z=dict(values=z, axes=['x']), x=dict(values=x),
+            z={"values": z, "axes": ['x']}, x={"values": x},
         )
 
     def test_complex_detected_as_imagData(self, qtbot):
@@ -299,8 +314,8 @@ class TestPyqtgraphComplexModes:
 
     def test_all_complex_options_available(self, qtbot):
         """All complex representations should be in the toolbar menu."""
-        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         from plottr.plot.base import ComplexRepresentation
+        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         w = AutoPlot(parent=None)
         qtbot.addWidget(w)
         w.setData(self._make_complex_1d())
@@ -314,8 +329,8 @@ class TestPyqtgraphComplexModes:
 
     def test_switch_to_real_and_back(self, qtbot):
         """After switching to Real, should be able to switch back to Real/Imag."""
-        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         from plottr.plot.base import ComplexRepresentation
+        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         w = AutoPlot(parent=None)
         qtbot.addWidget(w)
         w.setData(self._make_complex_1d())
@@ -338,8 +353,8 @@ class TestPyqtgraphComplexModes:
 
     def test_separate_re_im_mode(self, qtbot):
         """realAndImagSeparate should create 2 subplots for 1D data."""
-        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         from plottr.plot.base import ComplexRepresentation
+        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         w = AutoPlot(parent=None)
         qtbot.addWidget(w)
         w.setData(self._make_complex_1d())
@@ -353,13 +368,13 @@ class TestPyqtgraphComplexModes:
 
     def test_non_complex_only_shows_real(self, qtbot):
         """Non-complex 1D data should only offer Real in the menu."""
-        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         from plottr.plot.base import ComplexRepresentation
+        from plottr.plot.pyqtgraph.autoplot import AutoPlot
         w = AutoPlot(parent=None)
         qtbot.addWidget(w)
         x = np.linspace(0, 10, 50)
         data = MeshgridDataDict(
-            y=dict(values=np.sin(x), axes=['x']), x=dict(values=x),
+            y={"values": np.sin(x), "axes": ['x']}, x={"values": x},
         )
         w.setData(data)
         assert w.figOptions.imagData is False
@@ -402,8 +417,8 @@ class TestGridDefaults:
         y = np.linspace(0, 1, 4)
         xx, yy = np.meshgrid(x, y, indexing='ij')
         data = MeshgridDataDict(
-            z=dict(values=xx + yy, axes=['x', 'y']),
-            x=dict(values=xx), y=dict(values=yy),
+            z={"values": xx + yy, "axes": ['x', 'y']},
+            x={"values": xx}, y={"values": yy},
         )
         data.validate()
         assert '__qcodes_shape__' not in data  # no qcodes shape metadata

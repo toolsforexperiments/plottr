@@ -1,12 +1,13 @@
 import os
-from typing import List, Optional, Dict, Sequence, Union
+from collections.abc import Sequence
+from typing import ClassVar, Union
 
-from plottr import QtCore, QtGui, QtWidgets, Slot, Signal
+from plottr import QtCore, QtGui, QtWidgets, Signal, Slot
 from plottr.data.datadict import DataDict
 
 
-def findFilesByExtension(path: str, extensions: Sequence[str]) -> List[str]:
-    ret: List[str] = []
+def findFilesByExtension(path: str, extensions: Sequence[str]) -> list[str]:
+    ret: list[str] = []
     contents = os.listdir(path)
     for c in sorted(contents):
         abspath = os.path.abspath(os.path.join(path, c))
@@ -27,11 +28,11 @@ class DataFileContent(QtWidgets.QTreeWidget):
     #:   - name of the group within the currently selected file
     plotRequested = Signal(str)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
-        self.data: Dict[str, DataDict] = {}
-        self.groupItems: List[QtWidgets.QTreeWidgetItem] = []
+        self.data: dict[str, DataDict] = {}
+        self.groupItems: list[QtWidgets.QTreeWidgetItem] = []
         self.selectedGroup: str | None = None
 
         self.dataPopup = QtWidgets.QMenu('Data actions', self)
@@ -40,14 +41,14 @@ class DataFileContent(QtWidgets.QTreeWidget):
 
 
     @Slot(object)
-    def setData(self, data: Dict[str, DataDict]) -> None:
+    def setData(self, data: dict[str, DataDict]) -> None:
         """Set the data to display."""
         self.clear()
         self.data = {}
         self.groupItems = []
 
         for grpName, grpData in data.items():
-            self.data[grpName] = data[grpName]
+            self.data[grpName] = grpData
             grpItem = QtWidgets.QTreeWidgetItem(self, [grpName])
             self.groupItems.append(grpItem)
             self.addTopLevelItem(grpItem)
@@ -99,7 +100,7 @@ class DataFileList(QtWidgets.QTreeWidget):
     base directory. All subfolders are monitored.
     """
 
-    fileExtensions = ['.ddh5']
+    fileExtensions: ClassVar[list[str]] = ['.ddh5']
 
     #: Signal(str) -- emitted when a data file is selected
     #: Arguments:
@@ -109,14 +110,14 @@ class DataFileList(QtWidgets.QTreeWidget):
     #: Signal(list) -- emitted when new files have been found
     newDataFilesFound = Signal(list)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
-        self.files: List[str] = []
-        self.path: Optional[str] = None
+        self.files: list[str] = []
+        self.path: str | None = None
 
     @staticmethod
-    def finditem(parent: Union["DataFileList", QtWidgets.QTreeWidgetItem], name: str) -> Optional[QtWidgets.QTreeWidgetItem]:
+    def finditem(parent: Union["DataFileList", QtWidgets.QTreeWidgetItem], name: str) -> QtWidgets.QTreeWidgetItem | None:
         if isinstance(parent, DataFileList):
             existingItems = [parent.topLevelItem(i) for i in
                              range(parent.topLevelItemCount())]
@@ -126,14 +127,13 @@ class DataFileList(QtWidgets.QTreeWidget):
 
         item = None
         for item_ in existingItems:
-            if item_ is not None:
-                if item_.text(0) == name:
-                    item = item_
-                    break
+            if item_ is not None and item_.text(0) == name:
+                item = item_
+                break
         return item
 
     def itemPath(self, item: QtWidgets.QTreeWidgetItem) -> str:
-        def buildPath(i: Optional[QtWidgets.QTreeWidgetItem], suffix: str = '') -> str:
+        def buildPath(i: QtWidgets.QTreeWidgetItem | None, suffix: str = '') -> str:
             if i is None:
                 return suffix
             newSuffix = i.text(0)
@@ -143,11 +143,11 @@ class DataFileList(QtWidgets.QTreeWidget):
         assert self.path is not None
         return os.path.join(self.path, buildPath(item))
 
-    def findItemByPath(self, path: str) -> Optional[QtWidgets.QTreeWidgetItem]:
+    def findItemByPath(self, path: str) -> QtWidgets.QTreeWidgetItem | None:
         assert self.path is not None
         path = path[len(self.path) + len(os.path.sep):]
         pathList = path.split(os.path.sep)
-        parent: Union["DataFileList", QtWidgets.QTreeWidgetItem] = self
+        parent: DataFileList | QtWidgets.QTreeWidgetItem = self
         for p in pathList:
             new_parent = self.finditem(parent, p)
             if new_parent is None:
@@ -177,7 +177,7 @@ class DataFileList(QtWidgets.QTreeWidget):
                     parent.addChild(item)
             return item
 
-        parent: Union["DataFileList", QtWidgets.QTreeWidgetItem] = self
+        parent: DataFileList | QtWidgets.QTreeWidgetItem = self
         for p in pathList:
             parent = add(parent, p)
 

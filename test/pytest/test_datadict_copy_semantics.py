@@ -5,7 +5,6 @@ Comprehensive tests for DataDict copy semantics, data integrity through pipeline
 operations, and edge cases. These tests serve as a safety net before making
 performance optimizations to the DataDict implementation.
 """
-import copy as cp
 
 import numpy as np
 import pytest
@@ -15,11 +14,9 @@ from plottr.data.datadict import (
     DataDictBase,
     MeshgridDataDict,
     datadict_to_meshgrid,
-    meshgrid_to_datadict,
     datasets_are_equal,
+    meshgrid_to_datadict,
 )
-from plottr.utils import num
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -28,9 +25,9 @@ from plottr.utils import num
 def make_datadict(npts: int = 100) -> DataDict:
     """Simple 1D DataDict: x -> y, z."""
     return DataDict(
-        x=dict(values=np.arange(npts, dtype=float), unit='V', label='x'),
-        y=dict(values=np.random.randn(npts), axes=['x'], unit='A', label='y'),
-        z=dict(values=np.random.randn(npts), axes=['x'], unit='A', label='z'),
+        x={'values': np.arange(npts, dtype=float), 'unit': 'V', 'label': 'x'},
+        y={'values': np.random.randn(npts), 'axes': ['x'], 'unit': 'A', 'label': 'y'},
+        z={'values': np.random.randn(npts), 'axes': ['x'], 'unit': 'A', 'label': 'z'},
     )
 
 
@@ -41,14 +38,14 @@ def make_meshgrid(shape: tuple = (10, 8), ndeps: int = 2) -> MeshgridDataDict:
     ax_names = [f'ax{i}' for i in range(naxes)]
     grids = np.meshgrid(*[np.linspace(0, 1, s) for s in shape], indexing='ij')
     for i, ax in enumerate(ax_names):
-        dd[ax] = dict(values=grids[i], axes=[], unit='V', label=ax)
+        dd[ax] = {'values': grids[i], 'axes': [], 'unit': 'V', 'label': ax}
     for i in range(ndeps):
-        dd[f'dep{i}'] = dict(
-            values=np.random.randn(*shape),
-            axes=ax_names.copy(),
-            unit='A',
-            label=f'dep{i}',
-        )
+        dd[f'dep{i}'] = {
+            'values': np.random.randn(*shape),
+            'axes': ax_names.copy(),
+            'unit': 'A',
+            'label': f'dep{i}',
+        }
     dd.validate()
     return dd
 
@@ -244,9 +241,9 @@ class TestEdgeCaseDataTypes:
     def test_object_array_with_none(self):
         """DataDict with object arrays containing None values."""
         dd = DataDict(
-            x=dict(values=np.array([1, 2, 3, 4, 5], dtype=object)),
-            y=dict(values=np.array([1.0, None, 3.0, None, 5.0], dtype=object),
-                   axes=['x']),
+            x={'values': np.array([1, 2, 3, 4, 5], dtype=object)},
+            y={'values': np.array([1.0, None, 3.0, None, 5.0], dtype=object),
+                   'axes': ['x']},
         )
         assert dd.validate()
         dd2 = dd.copy()
@@ -255,9 +252,9 @@ class TestEdgeCaseDataTypes:
     def test_complex_array(self):
         """DataDict with complex-valued data."""
         dd = DataDict(
-            x=dict(values=np.arange(10, dtype=float)),
-            y=dict(values=np.random.randn(10) + 1j * np.random.randn(10),
-                   axes=['x']),
+            x={'values': np.arange(10, dtype=float)},
+            y={'values': np.random.randn(10) + 1j * np.random.randn(10),
+                   'axes': ['x']},
         )
         assert dd.validate()
         dd2 = dd.copy()
@@ -268,8 +265,8 @@ class TestEdgeCaseDataTypes:
     def test_integer_array(self):
         """DataDict with integer data (no NaN possible)."""
         dd = DataDict(
-            x=dict(values=np.arange(10)),
-            y=dict(values=np.arange(10, 20), axes=['x']),
+            x={'values': np.arange(10)},
+            y={'values': np.arange(10, 20), 'axes': ['x']},
         )
         assert dd.validate()
         dd2 = dd.copy()
@@ -279,8 +276,8 @@ class TestEdgeCaseDataTypes:
         """DataDict where values are already MaskedArrays."""
         vals = np.ma.MaskedArray([1.0, 2.0, 3.0], mask=[False, True, False])
         dd = DataDict(
-            x=dict(values=np.arange(3, dtype=float)),
-            y=dict(values=vals, axes=['x']),
+            x={'values': np.arange(3, dtype=float)},
+            y={'values': vals, 'axes': ['x']},
         )
         assert dd.validate()
         dd2 = dd.copy()
@@ -297,8 +294,8 @@ class TestEdgeCaseDataTypes:
     def test_single_point(self):
         """DataDict with a single data point."""
         dd = DataDict(
-            x=dict(values=np.array([1.0])),
-            y=dict(values=np.array([2.0]), axes=['x']),
+            x={'values': np.array([1.0])},
+            y={'values': np.array([2.0]), 'axes': ['x']},
         )
         assert dd.validate()
         dd2 = dd.copy()
@@ -327,8 +324,8 @@ class TestMaskInvalid:
     def test_mask_invalid_with_nan(self):
         """Float data with NaN values should be masked."""
         dd = DataDict(
-            x=dict(values=np.array([1.0, 2.0, 3.0])),
-            y=dict(values=np.array([1.0, np.nan, 3.0]), axes=['x']),
+            x={'values': np.array([1.0, 2.0, 3.0])},
+            y={'values': np.array([1.0, np.nan, 3.0]), 'axes': ['x']},
         )
         dd = dd.mask_invalid()
         y_vals = dd.data_vals('y')
@@ -338,8 +335,8 @@ class TestMaskInvalid:
     def test_mask_invalid_with_none_objects(self):
         """Object array with None values should be masked."""
         dd = DataDict(
-            x=dict(values=np.array([1, 2, 3], dtype=object)),
-            y=dict(values=np.array([1.0, None, 3.0], dtype=object), axes=['x']),
+            x={'values': np.array([1, 2, 3], dtype=object)},
+            y={'values': np.array([1.0, None, 3.0], dtype=object), 'axes': ['x']},
         )
         dd = dd.mask_invalid()
         y_vals = dd.data_vals('y')
@@ -371,9 +368,9 @@ class TestMeshgridConversions:
         zz = xx * yy
 
         dd = DataDict(
-            x=dict(values=xx.ravel()),
-            y=dict(values=yy.ravel()),
-            z=dict(values=zz.ravel(), axes=['x', 'y']),
+            x={'values': xx.ravel()},
+            y={'values': yy.ravel()},
+            z={'values': zz.ravel(), 'axes': ['x', 'y']},
         )
         mesh = datadict_to_meshgrid(dd)
         assert isinstance(mesh, MeshgridDataDict)
@@ -388,9 +385,9 @@ class TestMeshgridConversions:
         x = np.arange(6, dtype=float)
         y = np.tile(np.arange(3, dtype=float), 2)
         dd = DataDict(
-            x=dict(values=x),
-            y=dict(values=y),
-            z=dict(values=np.arange(6, dtype=float), axes=['x', 'y']),
+            x={'values': x},
+            y={'values': y},
+            z={'values': np.arange(6, dtype=float), 'axes': ['x', 'y']},
         )
         mesh = datadict_to_meshgrid(dd, target_shape=(2, 3), copy=True)
         mesh['z']['values'][0, 0] = 999.0
@@ -401,9 +398,9 @@ class TestMeshgridConversions:
         x = np.arange(6, dtype=float)
         y = np.tile(np.arange(3, dtype=float), 2)
         dd = DataDict(
-            x=dict(values=x),
-            y=dict(values=y),
-            z=dict(values=np.arange(6, dtype=float), axes=['x', 'y']),
+            x={'values': x},
+            y={'values': y},
+            z={'values': np.arange(6, dtype=float), 'axes': ['x', 'y']},
             __info__='test_meta',
         )
         mesh = datadict_to_meshgrid(dd, target_shape=(2, 3))
@@ -434,9 +431,9 @@ class TestMeshgridValidation:
         x = np.linspace(1, 0, 5)  # decreasing
         y = np.linspace(0, 1, 4)
         xx, yy = np.meshgrid(x, y, indexing='ij')
-        dd['x'] = dict(values=xx, axes=[], unit='V', label='x')
-        dd['y'] = dict(values=yy, axes=[], unit='V', label='y')
-        dd['z'] = dict(values=xx + yy, axes=['x', 'y'], unit='A', label='z')
+        dd['x'] = {'values': xx, 'axes': [], 'unit': 'V', 'label': 'x'}
+        dd['y'] = {'values': yy, 'axes': [], 'unit': 'V', 'label': 'y'}
+        dd['z'] = {'values': xx + yy, 'axes': ['x', 'y'], 'unit': 'A', 'label': 'z'}
         assert dd.validate()
 
     def test_valid_non_monotonic_1d_sweep(self):
@@ -448,8 +445,8 @@ class TestMeshgridValidation:
         ))
         current = np.arange(voltage.size, dtype=float)
         data = DataDict(
-            voltage=dict(values=voltage),
-            current=dict(values=current, axes=['voltage']),
+            voltage={'values': voltage},
+            current={'values': current, 'axes': ['voltage']},
         )
 
         meshes = (
@@ -468,10 +465,10 @@ class TestMeshgridValidation:
         x_vals = np.array([0, 1, 2, 1, 0], dtype=float)
         y_vals = np.arange(3, dtype=float)
         xx, yy = np.meshgrid(x_vals, y_vals, indexing='ij')
-        dd['x'] = dict(values=xx, axes=[], unit='V', label='x')
-        dd['y'] = dict(values=yy, axes=[], unit='V', label='y')
-        dd['z'] = dict(values=np.random.randn(5, 3), axes=['x', 'y'],
-                       unit='A', label='z')
+        dd['x'] = {'values': xx, 'axes': [], 'unit': 'V', 'label': 'x'}
+        dd['y'] = {'values': yy, 'axes': [], 'unit': 'V', 'label': 'y'}
+        dd['z'] = {'values': np.random.randn(5, 3), 'axes': ['x', 'y'],
+                       'unit': 'A', 'label': 'z'}
         with pytest.raises(ValueError, match="not monotonous"):
             dd.validate()
 
@@ -481,10 +478,10 @@ class TestMeshgridValidation:
         x = np.array([1.0, 1.0, 1.0])
         y = np.arange(4, dtype=float)
         xx, yy = np.meshgrid(x, y, indexing='ij')
-        dd['x'] = dict(values=xx, axes=[], unit='V', label='x')
-        dd['y'] = dict(values=yy, axes=[], unit='V', label='y')
-        dd['z'] = dict(values=np.random.randn(3, 4), axes=['x', 'y'],
-                       unit='A', label='z')
+        dd['x'] = {'values': xx, 'axes': [], 'unit': 'V', 'label': 'x'}
+        dd['y'] = {'values': yy, 'axes': [], 'unit': 'V', 'label': 'y'}
+        dd['z'] = {'values': np.random.randn(3, 4), 'axes': ['x', 'y'],
+                       'unit': 'A', 'label': 'z'}
         with pytest.raises(ValueError, match="no variation"):
             dd.validate()
 
@@ -505,10 +502,10 @@ class TestMeshgridValidation:
     def test_shape_mismatch_fails(self):
         """Different shapes across fields should fail."""
         dd = MeshgridDataDict()
-        dd['x'] = dict(values=np.arange(10, dtype=float).reshape(2, 5),
-                       axes=[])
-        dd['z'] = dict(values=np.arange(12, dtype=float).reshape(3, 4),
-                       axes=['x'])
+        dd['x'] = {'values': np.arange(10, dtype=float).reshape(2, 5),
+                       'axes': []}
+        dd['z'] = {'values': np.arange(12, dtype=float).reshape(3, 4),
+                       'axes': ['x']}
         with pytest.raises(ValueError):
             dd.validate()
 
@@ -530,8 +527,8 @@ class TestShapes:
     def test_shapes_with_list_values(self):
         """shapes() should work even before validation when values are lists."""
         dd = DataDictBase(
-            x=dict(values=[1, 2, 3]),
-            y=dict(values=[4, 5, 6], axes=['x']),
+            x={'values': [1, 2, 3]},
+            y={'values': [4, 5, 6], 'axes': ['x']},
         )
         # Should not crash, even without validate()
         shapes = dd.shapes()
@@ -577,9 +574,9 @@ class TestPipelineIntegrity:
         xx, yy = np.meshgrid(x, y, indexing='ij')
 
         original = DataDict(
-            x=dict(values=xx.ravel()),
-            y=dict(values=yy.ravel()),
-            z=dict(values=(xx * yy).ravel(), axes=['x', 'y']),
+            x={'values': xx.ravel()},
+            y={'values': yy.ravel()},
+            z={'values': (xx * yy).ravel(), 'axes': ['x', 'y']},
         )
         original.validate()
 
@@ -590,7 +587,7 @@ class TestPipelineIntegrity:
         # Run simulated pipeline
         selected = self._simulate_data_selector(original)
         gridded = self._simulate_gridder(selected)
-        reduced = self._simulate_dim_reducer(gridded)
+        _reduced = self._simulate_dim_reducer(gridded)
 
         # Verify original is unchanged
         assert datasets_are_equal(original, reference)
@@ -602,9 +599,9 @@ class TestPipelineIntegrity:
         xx, yy = np.meshgrid(x, y, indexing='ij')
 
         dd = DataDict(
-            x=dict(values=xx.ravel()),
-            y=dict(values=yy.ravel()),
-            z=dict(values=(xx * yy).ravel(), axes=['x', 'y']),
+            x={'values': xx.ravel()},
+            y={'values': yy.ravel()},
+            z={'values': (xx * yy).ravel(), 'axes': ['x', 'y']},
         )
 
         selected = self._simulate_data_selector(dd)

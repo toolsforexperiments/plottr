@@ -3,11 +3,12 @@
 Various utility functions.
 """
 
+from collections.abc import Sequence
 from enum import Enum
-from typing import List, Tuple, TypeVar, Optional, Sequence, Any
+from typing import Any, Optional, Self, TypeVar
 
 
-def reorder_indices(lst: Sequence[str], target: Sequence[str]) -> Tuple[int, ...]:
+def reorder_indices(lst: Sequence[str], target: Sequence[str]) -> tuple[int, ...]:
     """
     Determine how to bring a list with unique entries to a different order.
 
@@ -18,7 +19,7 @@ def reorder_indices(lst: Sequence[str], target: Sequence[str]) -> Tuple[int, ...
     :return: the indices that will reorder the input to obtain the target.
     :raises: ``ValueError`` for invalid inputs.
     """
-    if set([type(i) for i in lst]) != {str}:
+    if {type(i) for i in lst} != {str}:
         raise ValueError('Only lists of strings are supported')
     if len(set(lst)) < len(lst):
         raise ValueError('Input list elements are not unique.')
@@ -32,8 +33,8 @@ def reorder_indices(lst: Sequence[str], target: Sequence[str]) -> Tuple[int, ...
     return tuple(idxs)
 
 
-def reorder_indices_from_new_positions(lst: List[str], **pos: int) \
-        -> Tuple[int, ...]:
+def reorder_indices_from_new_positions(lst: list[str], **pos: int) \
+        -> tuple[int, ...]:
     """
     Determine how to bring a list with unique entries to a different order.
 
@@ -43,7 +44,7 @@ def reorder_indices_from_new_positions(lst: List[str], **pos: int) \
     :return: the indices that will reorder the input to obtain the target.
     :raises: ``ValueError`` for invalid inputs.
     """
-    if set([type(i) for i in lst]) != {str}:
+    if {type(i) for i in lst} != {str}:
         raise ValueError('Only lists of strings are supported')
     if len(set(lst)) < len(lst):
         raise ValueError('Input list elements are not unique.')
@@ -60,7 +61,7 @@ def reorder_indices_from_new_positions(lst: List[str], **pos: int) \
 T = TypeVar('T')
 
 
-def unwrap_optional(val: Optional[T]) -> T:
+def unwrap_optional[T](val: T | None) -> T:
     """Covert a variable of type Optional[T] to T
     If the variable has value None a ValueError will be raised
     """
@@ -77,7 +78,7 @@ class AutoEnum(Enum):
     See: https://stackoverflow.com/questions/19330460/how-do-i-put-docstrings-on-enums/19330461#19330461
     """
 
-    def __new__(cls, *args: Any) -> "AutoEnum":
+    def __new__(cls, *args: Any) -> Self:
         """creating a new instance.
 
         :param args: will be passed to __init__.

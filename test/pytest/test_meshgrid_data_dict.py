@@ -13,18 +13,18 @@ def test_basics():
     zz = xx * yy
 
     dd = MeshgridDataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz, axes=['x', 'y'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz, 'axes': ['x', 'y']}
     )
 
     assert dd.validate()
     assert dd.shape() == xx.shape
 
     dd = MeshgridDataDict(
-        x=dict(values=x),
-        y=dict(values=y),
-        z=dict(values=zz, axes=['x', 'y'])
+        x={'values': x},
+        y={'values': y},
+        z={'values': zz, 'axes': ['x', 'y']}
     )
 
     with pytest.raises(ValueError):
@@ -41,10 +41,10 @@ def test_reorder():
     zz = aa + bb + cc
 
     dd = MeshgridDataDict(
-        a=dict(values=aa),
-        b=dict(values=bb),
-        c=dict(values=cc),
-        z=dict(values=zz, axes=['a', 'b', 'c'])
+        a={'values': aa},
+        b={'values': bb},
+        c={'values': cc},
+        z={'values': zz, 'axes': ['a', 'b', 'c']}
     )
 
     assert dd.validate()

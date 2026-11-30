@@ -14,11 +14,11 @@ import numpy as np
 import pytest
 
 from plottr.data import datadict_storage as dds
-from plottr.data.datadict_storage import DDH5LoaderWidget
 from plottr.data.datadict import MeshgridDataDict, datadict_to_meshgrid
+from plottr.data.datadict_storage import DDH5LoaderWidget
 from plottr.gui import PlotWindow
 from plottr.gui.widgets import makeFlowchartWithPlotWindow
-from plottr.node.data_selector import DataSelector, DataDisplayWidget
+from plottr.node.data_selector import DataDisplayWidget, DataSelector
 from plottr.node.dim_reducer import (
     DimensionReducer,
     DimensionReducerNodeWidget,
@@ -30,7 +30,6 @@ from plottr.node.grid import DataGridder, DataGridderNodeWidget, GridOption
 from plottr.node.tools import linearFlowchart
 from plottr.plot.mpl import AutoPlot
 from plottr.utils import testdata
-
 
 # Several other test modules set ``<NodeClass>.useUi = False`` and even
 # ``<NodeClass>.uiClass = None`` (class attributes) and don't restore them,
@@ -148,17 +147,17 @@ def test_subtract_average_with_plot_window(qtbot, node_ui_enabled):
     xx, yy = np.meshgrid(x, y, indexing='ij')
     zz = np.sin(yy) + xx
     data = MeshgridDataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz, axes=['x', 'y']),
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz, 'axes': ['x', 'y']},
     )
     data.validate()
     fc.setInput(dataIn=data)
 
     data2 = MeshgridDataDict(
-        reps=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz, axes=['reps', 'y']),
+        reps={'values': xx},
+        y={'values': yy},
+        z={'values': zz, 'axes': ['reps', 'y']},
     )
     data2.validate()
     fc.setInput(dataIn=data2)

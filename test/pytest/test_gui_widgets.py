@@ -9,9 +9,8 @@ live under ``test/gui`` (``data_display_widgets.py``,
 ``dimension_selection_widgets.py`` and ``grid_options.py``).
 """
 
-import numpy as np
 
-from plottr.data.datadict import str2dd, datadict_to_meshgrid
+from plottr.data.datadict import datadict_to_meshgrid, str2dd
 from plottr.gui.data_display import DataSelectionWidget
 from plottr.gui.widgets import (
     AxisSelector,
@@ -19,10 +18,9 @@ from plottr.gui.widgets import (
     DimensionSelector,
     MultiDimensionSelector,
 )
-from plottr.node.grid import GridOption, GridOptionWidget, ShapeSpecificationWidget
 from plottr.node.dim_reducer import XYSelectionWidget
+from plottr.node.grid import GridOption, GridOptionWidget, ShapeSpecificationWidget
 from plottr.utils import testdata
-
 
 # -- data display --------------------------------------------------------------
 
