@@ -3,6 +3,3 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-check
-        args: [.]
-        pass_filenames: false
-        always_run: true

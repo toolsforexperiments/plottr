@@ -60,10 +60,12 @@ To install from source: clone the repo, and install using
 Run `ruff check .` from the repository root with Ruff 0.17.6. The project uses
 Ruff's default rules without a custom rule selection.
 
-The Ruff lint hook is pinned to the same version and runs over the whole
-repository, including files such as documentation snippets that Ruff discovers.
-Run it with `prek --all-files`, or use `prek install` to enable it on commits.
-There is no formatting hook.
+The Ruff lint hook is pinned to the same version and uses the standard
+[ruff-pre-commit setup](https://github.com/astral-sh/ruff-pre-commit).
+Run it on all supported tracked files with `prek --all-files` or
+`pre-commit run --all-files`. Use `prek install` or `pre-commit install` to
+enable it on commits, where it checks staged files. Both tools use the same
+configuration; choose either one. There is no formatting hook.
 
 CI runs the hooks on pull requests to `master`, including Dependabot pull
 requests. Dependabot checks for hook revision updates daily.
