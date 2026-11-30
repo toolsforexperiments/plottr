@@ -41,12 +41,16 @@ directories and applies it to matplotlib plots using `pyplot.style.use`.
 """
 import logging
 
-from matplotlib import rcParams, colormaps, pyplot as plt
+from matplotlib import colormaps as colormaps
+from matplotlib import pyplot as plt  # noqa: F401 -- Preserve the public pyplot alias.
+from matplotlib import rcParams as rcParams
 
-from plottr import configFiles
-from .autoplot import AutoPlot, FigureMaker
-from .widgets import MPLPlot, MPLPlotWidget
+from plottr import configFiles as configFiles
 
+from .autoplot import AutoPlot as AutoPlot
+from .autoplot import FigureMaker as FigureMaker
+from .widgets import MPLPlot as MPLPlot
+from .widgets import MPLPlotWidget as MPLPlotWidget
 
 logger = logging.getLogger(__name__)
 

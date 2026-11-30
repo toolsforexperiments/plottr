@@ -3,24 +3,36 @@
 
 import logging
 from collections import OrderedDict
-from typing import Dict, List, Tuple, Union, Optional, Any, Type, cast
 from types import TracebackType
+from typing import Any, Self, cast
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.cm import ScalarMappable
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
-from matplotlib.cm import ScalarMappable
 
-from plottr import QtWidgets, QtCore, Signal, Slot
+from plottr import QtCore, QtWidgets, Signal, Slot
 from plottr.data.datadict import DataDictBase
-from plottr.icons import (get_singleTracePlotIcon, get_multiTracePlotIcon, get_imagePlotIcon,
-                          get_colormeshPlotIcon, get_scatterPlot2dIcon)
 from plottr.gui.tools import dpiScalingFactor
+from plottr.icons import (
+    get_colormeshPlotIcon,
+    get_imagePlotIcon,
+    get_multiTracePlotIcon,
+    get_scatterPlot2dIcon,
+    get_singleTracePlotIcon,
+)
+
+from ..base import AutoFigureMaker as BaseFM
+from ..base import (
+    ComplexRepresentation,
+    PlotDataType,
+    PlotItem,
+    PlotWidgetContainer,
+    determinePlotDataType,
+)
 from .plotting import PlotType, colorplot2d
 from .widgets import MPLPlotWidget
-from ..base import AutoFigureMaker as BaseFM, PlotDataType, \
-    PlotItem, ComplexRepresentation, determinePlotDataType, PlotWidgetContainer
 
 logger = logging.getLogger(__name__)
 
@@ -43,19 +55,19 @@ class FigureMaker(BaseFM):
         self.plotType = PlotType.empty
 
     # re-implementing to get correct type annotation.
-    def __enter__(self) -> "FigureMaker":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: Optional[Type[BaseException]],
-                 exc_value: Optional[BaseException],
-                 traceback: Optional[TracebackType]) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc_value: BaseException | None,
+                 traceback: TracebackType | None) -> None:
         self.fig.clear()
         return super().__exit__(exc_type, exc_value, traceback)
 
     # inherited methods
-    def addData(self, *data: Union[np.ndarray, np.ma.MaskedArray],
-                join: Optional[int] = None,
-                labels: Optional[List[str]] = None,
+    def addData(self, *data: np.ndarray | np.ma.MaskedArray,
+                join: int | None = None,
+                labels: list[str] | None = None,
                 plotDataType: PlotDataType = PlotDataType.unknown,
                 **plotOptions: Any) -> int:
 
@@ -64,7 +76,7 @@ class FigureMaker(BaseFM):
         return super().addData(*data, join=join, labels=labels,
                                plotDataType=plotDataType, **plotOptions)
 
-    def makeSubPlots(self, nSubPlots: int) -> List[Axes]:
+    def makeSubPlots(self, nSubPlots: int) -> list[Axes]:
         """Create subplots (`Axes`). They are arranged on a grid that's close to square.
 
         :param nSubPlots: number of subplots to make
@@ -97,12 +109,10 @@ class FigureMaker(BaseFM):
         if isinstance(axes, list) and len(labels) == 2 and len(set(labels[1])) > 1:
             axes[0].legend(loc='upper right', fontsize='small')
 
-        if isinstance(axes, list) and len(axes) > 1:
-            if len(labels) > 2 and len(set(labels[2])) == 1:
-                axes[1].set_ylabel(labels[2][0])
-        return None
+        if isinstance(axes, list) and len(axes) > 1 and len(labels) > 2 and len(set(labels[2])) == 1:
+            axes[1].set_ylabel(labels[2][0])
 
-    def plot(self, plotItem: PlotItem) -> Optional[Union[ScalarMappable, List[ScalarMappable]]]:
+    def plot(self, plotItem: PlotItem) -> ScalarMappable | list[ScalarMappable] | None:
         """Plots data in a PlotItem.
 
         :param plotItem: the item to plot.
@@ -116,7 +126,7 @@ class FigureMaker(BaseFM):
             return None
 
     # methods specific to this class
-    def plotLine(self, plotItem: PlotItem) -> Optional[List[ScalarMappable]]:
+    def plotLine(self, plotItem: PlotItem) -> list[ScalarMappable] | None:
         axes = self.subPlots[plotItem.subPlot].axes
         assert isinstance(axes, list) and len(axes) > 0
         assert len(plotItem.data) == 2
@@ -126,7 +136,7 @@ class FigureMaker(BaseFM):
         return axes[0].plot(x, y, label=lbl, **plotItem.plotOptions)
 
 
-    def plotImage(self, plotItem: PlotItem) -> Optional[ScalarMappable]:
+    def plotImage(self, plotItem: PlotItem) -> ScalarMappable | None:
         assert len(plotItem.data) == 3
         x, y, z = plotItem.data
         axes = self.subPlots[plotItem.subPlot].axes
@@ -158,7 +168,7 @@ class AutoPlotToolBar(QtWidgets.QToolBar):
     #: signal emitted when the colormap has been changed
     cmapChanged = Signal(str)
 
-    def __init__(self, name: str, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, name: str, parent: QtWidgets.QWidget | None = None):
         """Constructor for :class:`AutoPlotToolBar`"""
 
         super().__init__(name, parent=parent)
@@ -266,11 +276,11 @@ class AutoPlotToolBar(QtWidgets.QToolBar):
         self.cmapCombo.currentTextChanged.connect(self._onCmapChanged)
 
         self._currentPlotType = PlotType.empty
-        self._currentlyAllowedPlotTypes: Tuple[PlotType, ...] = ()
+        self._currentlyAllowedPlotTypes: tuple[PlotType, ...] = ()
 
         self._currentComplex = ComplexRepresentation.realAndImag
         self.ComplexActions[self._currentComplex].setChecked(True)
-        self._currentlyAllowedComplexTypes: Tuple[ComplexRepresentation, ...] = ()
+        self._currentlyAllowedComplexTypes: tuple[ComplexRepresentation, ...] = ()
 
     def _populateColormaps(self) -> None:
         """Fill the colormap combo box with matplotlib's available colormaps."""
@@ -408,7 +418,7 @@ class AutoPlot(MPLPlotWidget):
     presented through a toolbar.
     """
 
-    def __init__(self, parent: Optional[PlotWidgetContainer] = None):
+    def __init__(self, parent: PlotWidgetContainer | None = None):
         super().__init__(parent=parent)
 
         self.plotDataType = PlotDataType.unknown
@@ -446,7 +456,7 @@ class AutoPlot(MPLPlotWidget):
         self.plot.draw()
         QtCore.QCoreApplication.processEvents()
 
-    def setData(self, data: Optional[DataDictBase]) -> None:
+    def setData(self, data: DataDictBase | None) -> None:
         """Analyses data and determines whether/what to plot.
 
         :param data: input data
@@ -538,7 +548,7 @@ class AutoPlot(MPLPlotWidget):
 
         assert self.data is not None
 
-        kw: Dict[str, Any] = {}
+        kw: dict[str, Any] = {}
         with FigureMaker(self.plot.fig) as fm:
             fm.plotType = self.plotType
             if not self.dataIsComplex():
@@ -549,7 +559,7 @@ class AutoPlot(MPLPlotWidget):
             indeps = self.data.axes()
             for dn in self.data.dependents():
                 dvals = self.data.data_vals(dn)
-                plotId = fm.addData(
+                _plotId = fm.addData(
                     *[np.asanyarray(self.data.data_vals(n)) for n in indeps] + [dvals],
                     labels=[str(self.data.label(n)) for n in indeps] + [str(self.data.label(dn))],
                     plotDataType=self.plotDataType,

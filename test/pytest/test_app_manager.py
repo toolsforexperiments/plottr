@@ -5,10 +5,10 @@ import numpy as np
 import psutil
 import zmq
 
-from plottr.data.datadict import DataDictBase, DataDict
-from plottr.data.datadict_storage import datadict_to_hdf5
-from plottr.apps.appmanager import AppManager
 from plottr import qtsleep
+from plottr.apps.appmanager import AppManager
+from plottr.data.datadict import DataDict, DataDictBase
+from plottr.data.datadict_storage import datadict_to_hdf5
 
 # Module where the launching function lives.
 MODULE = 'plottr.apps.autoplot'
@@ -22,10 +22,10 @@ def _make_testdata() -> DataDictBase:
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     vals = np.exp(-yy**2-zz**2) + np.random.normal(loc=0, size=xx.shape)
     return DataDict(
-        x=dict(values=xx),
-        y=dict(values=yy),
-        z=dict(values=zz),
-        vals=dict(values=vals, axes=['x', 'y', 'z'])
+        x={'values': xx},
+        y={'values': yy},
+        z={'values': zz},
+        vals={'values': vals, 'axes': ['x', 'y', 'z']}
     )
 
 
@@ -201,7 +201,7 @@ def test_pinging_app_from_outside_manager(qtbot, tmp_path):
 
     context = zmq.Context()
     socket = context.socket(zmq.REQ)
-    socket.connect(f'tcp://127.0.0.1:12345')
+    socket.connect('tcp://127.0.0.1:12345')
 
     socket.send_pyobj("ping")
     reply = socket.recv_pyobj()
@@ -226,9 +226,9 @@ def test_getting_values(qtbot, tmp_path):
 
     context = zmq.Context()
     socket = context.socket(zmq.REQ)
-    socket.connect(f'tcp://127.0.0.1:12345')
+    socket.connect('tcp://127.0.0.1:12345')
 
-    socket.send_pyobj(tuple(["fc", 'getOutput', None]))
+    socket.send_pyobj(("fc", 'getOutput', None))
     reply = socket.recv_pyobj()
 
 

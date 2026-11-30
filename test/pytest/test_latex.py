@@ -1,5 +1,4 @@
 """Tests for plottr.utils.latex — LaTeX to HTML conversion."""
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 

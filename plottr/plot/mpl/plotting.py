@@ -2,14 +2,15 @@
 ``plottr.plot.mpl.plotting`` -- Plotting tools (mostly used in Autoplot)
 """
 
+import logging
 from enum import Enum, auto, unique
-from typing import Any, Optional, Tuple, Union, cast
+from typing import Any, cast
 
 import numpy as np
 from matplotlib import colors, rcParams
 from matplotlib.axes import Axes
-from matplotlib.image import AxesImage
 from matplotlib.cm import ScalarMappable
+from matplotlib.image import AxesImage
 
 from plottr.utils import num
 from plottr.utils.num import centers2edges_2d, interp_meshgrid_2d
@@ -44,8 +45,8 @@ class PlotType(Enum):
 class SymmetricNorm(colors.Normalize):
     """Color norm that's symmetric and linear around a center value."""
 
-    def __init__(self, vmin: Optional[float] = None,
-                 vmax: Optional[float] = None,
+    def __init__(self, vmin: float | None = None,
+                 vmax: float | None = None,
                  vcenter: float = 0,
                  clip: bool = False):
         super().__init__(vmin, vmax, clip)
@@ -53,7 +54,7 @@ class SymmetricNorm(colors.Normalize):
 
     # this only overrides one of the overloaded signatures and therefor fails
     # however on 3.8 this does not fail.
-    def __call__(self, value: float, clip: Optional[bool] = None) -> float:  # type: ignore[override,unused-ignore]
+    def __call__(self, value: float, clip: bool | None = None) -> float:  # type: ignore[override,unused-ignore]
         vlim = max(abs(self.vmin - self.vcenter), abs(self.vmax - self.vcenter))
         self.vmax: float = vlim + self.vcenter
         self.vmin: float = -vlim + self.vcenter
@@ -62,12 +63,12 @@ class SymmetricNorm(colors.Normalize):
 
 # 2D plots
 def colorplot2d(ax: Axes,
-                x: Union[np.ndarray, np.ma.MaskedArray],
-                y: Union[np.ndarray, np.ma.MaskedArray],
-                z: Union[np.ndarray, np.ma.MaskedArray],
+                x: np.ndarray | np.ma.MaskedArray,
+                y: np.ndarray | np.ma.MaskedArray,
+                z: np.ndarray | np.ma.MaskedArray,
                 plotType: PlotType = PlotType.image,
-                axLabels: Tuple[Optional[str], Optional[str], Optional[str]] = ('', '', ''),
-                **kw: Any) -> Optional[ScalarMappable]:
+                axLabels: tuple[str | None, str | None, str | None] = ('', '', ''),
+                **kw: Any) -> ScalarMappable | None:
     """make a 2d colorplot. what plot is made, depends on `plotType`.
     Any of the 2d plot types in :class:`PlotType` works.
 
@@ -113,15 +114,13 @@ def colorplot2d(ax: Axes,
 
         # next, check if the resulting grids are even still plottable
         for g in x, y, z:
-            if g.size == 0:
-                return None
-            elif len(g.shape) < 2:
+            if g.size == 0 or len(g.shape) < 2:
                 return None
 
             # special case: if we have a single line, a pcolor-type plot won't work.
             elif min(g.shape) < 2:
                 plotType = PlotType.scatter2d
-    im: Optional[ScalarMappable]
+    im: ScalarMappable | None
     if plotType is PlotType.image:
         im = plotImage(ax, x, y, z, cmap=cmap, **kw)
     elif plotType is PlotType.colormesh:
@@ -142,7 +141,7 @@ def colorplot2d(ax: Axes,
 
 
 def ppcolormesh_from_meshgrid(ax: Axes, x: np.ndarray, y: np.ndarray,
-                              z: np.ndarray, **kw: Any) -> Optional[ScalarMappable]:
+                              z: np.ndarray, **kw: Any) -> ScalarMappable | None:
     r"""Plot a pcolormesh with some reasonable defaults.
     Input are the corresponding arrays from a 2D ``MeshgridDataDict``.
 
@@ -161,7 +160,10 @@ def ppcolormesh_from_meshgrid(ax: Axes, x: np.ndarray, y: np.ndarray,
     try:
         x = centers2edges_2d(x)
         y = centers2edges_2d(y)
-    except:
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Could not calculate meshgrid vertices", exc_info=True
+        )
         return None
 
     im = ax.pcolormesh(x, y, z, **kw)
@@ -196,7 +198,7 @@ def plotImage(ax: Axes, x: np.ndarray, y: np.ndarray,
         extenty = extenty[::-1]
     if y0 == y1:
         extenty = [y0, y0 + 1]
-    extent = cast(Tuple[float,float,float,float], tuple(extentx + extenty))
+    extent = cast(tuple[float,float,float,float], tuple(extentx + extenty))
 
     if x.shape[0] > 1:
         # in image mode we have to be a little careful:

@@ -1,15 +1,14 @@
-from typing import Optional, Dict
 
 import numpy as np
 
-from plottr.node import Node, NodeWidget, updateOption
-from plottr.gui.widgets import AxisSelector
 from plottr.data.datadict import DataDictBase, MeshgridDataDict
+from plottr.gui.widgets import AxisSelector
+from plottr.node import Node, NodeWidget, updateOption
 
 
 class SubtractAverageWidget(NodeWidget):
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         super().__init__(node=node, embedWidgetClass=AxisSelector)
         if self.widget is None:
             raise RuntimeError
@@ -44,10 +43,10 @@ class SubtractAverage(Node):
 
     def __init__(self, name: str):
         super().__init__(name)
-        self._averagingAxis: Optional[str] = None
+        self._averagingAxis: str | None = None
 
     @property
-    def averagingAxis(self) -> Optional[str]:
+    def averagingAxis(self) -> str | None:
         return self._averagingAxis
 
     @averagingAxis.setter
@@ -55,7 +54,7 @@ class SubtractAverage(Node):
     def averagingAxis(self, value: str) -> None:
         self._averagingAxis = value
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Optional[DataDictBase]]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, DataDictBase | None] | None:
         if super().process(dataIn=dataIn) is None:
             return None
         assert dataIn is not None
@@ -69,6 +68,6 @@ class SubtractAverage(Node):
                 avg = data_vals.mean(axis=axidx, keepdims=True)
                 data[dep]['values'] -= avg
 
-        return dict(dataOut=data)
+        return {'dataOut': data}
 
 

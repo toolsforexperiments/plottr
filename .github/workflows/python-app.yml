@@ -7,6 +7,21 @@ on:
     branches: [ master ]
 
 jobs:
+  pre-commit:
+    name: Pre-commit hooks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7.1.0
+      with:
+        python-version: "3.12"
+    - uses: j178/prek-action@v3.1.2
+      with:
+        extra-args: --all-files
+
   build:
 
     runs-on: ubuntu-latest

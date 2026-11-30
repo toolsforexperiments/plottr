@@ -97,15 +97,15 @@ def test_find_grid_from_directions_multid():
     """Test grid finding on N-d data, incl dimensions that don't change and
     some missing data."""
 
-    arrs = dict(
-        v = np.logspace(-5, 3, 9),
-        w = np.linspace(-100, -90, 17),
-        x = np.arange(5),
-        y = np.arange(10, 0, -1),
-        z0 = None,
-        z1 = None,
-        z2 = None,
-    )
+    arrs = {
+        'v': np.logspace(-5, 3, 9),
+        'w': np.linspace(-100, -90, 17),
+        'x': np.arange(5),
+        'y': np.arange(10, 0, -1),
+        'z0': None,
+        'z1': None,
+        'z2': None,
+    }
 
     for m in np.linspace(0, 7645, 31):
         nmissing = int(m)
@@ -125,7 +125,7 @@ def test_find_grid_from_directions_multid():
                 cur_dim -= 1
 
         # add non-sweep dims
-        for n, v in arrs.items():
+        for n in arrs:
             if n[0] == 'z':
                 target_shape.insert(0, 1)
                 target_order.insert(0, n)
@@ -140,7 +140,7 @@ def test_find_grid_from_directions_multid():
         if nmissing > 0:
             grid_flat = [a[:-nmissing] for a in grid_flat]
         grid_flat_dict = {k: v for k, v in zip(names_unordered, grid_flat)}
-        for n, v in arrs.items():
+        for n in arrs:
             if n[0] == 'z':
                 grid_flat_dict[n] = np.ones(grid_flat[0].size)
 

@@ -4,17 +4,17 @@ Everything in here is independent of actual plotting backend, and does not conta
 """
 
 from collections import OrderedDict
-from copy import deepcopy
-from dataclasses import dataclass, replace as dc_replace
-from enum import Enum, unique, auto
+from collections import OrderedDict as OrderedDictType
+from dataclasses import dataclass
+from dataclasses import replace as dc_replace
+from enum import Enum, auto, unique
 from types import TracebackType
-from typing import Dict, List, Type, Tuple, Optional, Any, \
-    OrderedDict as OrderedDictType, Union, cast
+from typing import Any, Self, cast
 
 import numpy as np
 
-from .. import Signal, Flowchart, QtCore, QtWidgets
-from ..data.datadict import DataDictBase, DataDict, MeshgridDataDict
+from .. import Flowchart, QtCore, QtWidgets, Signal
+from ..data.datadict import DataDict, DataDictBase, MeshgridDataDict
 from ..node import Node, linearFlowchart
 from ..utils import LabeledOptions
 
@@ -72,7 +72,7 @@ class PlotNode(Node):
     def __init__(self, name: str):
         """Constructor for :class:`PlotNode`. """
         super().__init__(name=name)
-        self.plotWidgetContainer: Optional['PlotWidgetContainer'] = None
+        self.plotWidgetContainer: PlotWidgetContainer | None = None
 
     def setPlotWidgetContainer(self, w: 'PlotWidgetContainer') -> None:
         """Set the plot widget container.
@@ -84,7 +84,7 @@ class PlotNode(Node):
         self.plotWidgetContainer = w
         self.newPlotData.connect(self.plotWidgetContainer.setData)
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Dict[str, Optional[DataDictBase]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, DataDictBase | None]:
         """Emits the :attr:`newPlotData` signal when called.
         Note: does not call the parent method :meth:`plottr.node.node.Node.process`.
 
@@ -92,7 +92,7 @@ class PlotNode(Node):
         :returns: input data as is: ``{dataOut: dataIn}``
         """
         self.newPlotData.emit(dataIn)
-        return dict(dataOut=dataIn)
+        return {'dataOut': dataIn}
 
 
 class PlotWidgetContainer(QtWidgets.QWidget):
@@ -107,12 +107,12 @@ class PlotWidgetContainer(QtWidgets.QWidget):
     added to this container.
     """
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         """Constructor for :class:`PlotWidgetContainer`. """
         super().__init__(parent=parent)
 
-        self.plotWidget: Optional["PlotWidget"] = None
-        self.data: Optional[DataDictBase] = None
+        self.plotWidget: PlotWidget | None = None
+        self.data: DataDictBase | None = None
 
         layout: QtWidgets.QVBoxLayout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -162,15 +162,15 @@ class PlotWidget(QtWidgets.QWidget):
     Implement a child class for actual plotting.
     """
 
-    def __init__(self, parent: Optional[PlotWidgetContainer] = None) -> None:
+    def __init__(self, parent: PlotWidgetContainer | None = None) -> None:
         super().__init__(parent=parent)
 
-        self.data: Optional[DataDictBase] = None
-        self.dataType: Optional[Type[DataDictBase]] = None
-        self.dataStructure: Optional[DataDictBase] = None
-        self.dataShapes: Optional[Dict[str, Tuple[int, ...]]] = None
-        self.dataLimits: Optional[Dict[str, Tuple[float, float]]] = None
-        self.dataChanges: Dict[str, bool] = {
+        self.data: DataDictBase | None = None
+        self.dataType: type[DataDictBase] | None = None
+        self.dataStructure: DataDictBase | None = None
+        self.dataShapes: dict[str, tuple[int, ...]] | None = None
+        self.dataLimits: dict[str, tuple[float, float]] | None = None
+        self.dataChanges: dict[str, bool] = {
             'dataTypeChanged': False,
             'dataStructureChanged': False,
             'dataShapesChanged': False,
@@ -180,7 +180,7 @@ class PlotWidget(QtWidgets.QWidget):
     def updatePlot(self) -> None:
         return None
 
-    def setData(self, data: Optional[DataDictBase]) -> None:
+    def setData(self, data: DataDictBase | None) -> None:
         """Set data. Use this to trigger plotting.
 
         :param data: data to be plotted.
@@ -188,7 +188,7 @@ class PlotWidget(QtWidgets.QWidget):
         self.data = data
         self.dataChanges = self.analyzeData(data)
 
-    def analyzeData(self, data: Optional[DataDictBase]) -> Dict[str, bool]:
+    def analyzeData(self, data: DataDictBase | None) -> dict[str, bool]:
         """checks data and compares with previous properties.
 
         :param data: incoming data to compare to already existing data in the object.
@@ -202,14 +202,14 @@ class PlotWidget(QtWidgets.QWidget):
 
         """
         if data is not None:
-            dataType: Optional[Type[DataDictBase]] = type(data)
+            dataType: type[DataDictBase] | None = type(data)
         else:
             dataType = None
 
         if data is None:
-            dataStructure: Optional[DataDictBase] = None
-            dataShapes: Optional[Dict[str, Tuple[int, ...]]] = None
-            dataLimits: Optional[Dict[str, Tuple[Any, Any]]] = None
+            dataStructure: DataDictBase | None = None
+            dataShapes: dict[str, tuple[int, ...]] | None = None
+            dataLimits: dict[str, tuple[Any, Any]] | None = None
         else:
             dataStructure = data.structure(include_meta=False)
             dataShapes = data.shapes()
@@ -231,7 +231,7 @@ class PlotWidget(QtWidgets.QWidget):
         self.dataLimits = dataLimits
         return result
 
-    def dataIsComplex(self, dependentName: Optional[str] = None) -> bool:
+    def dataIsComplex(self, dependentName: str | None = None) -> bool:
         """Determine whether our data is complex.
 
         :param dependentName: name of the dependent to check. if `None`, check all.
@@ -251,7 +251,7 @@ class PlotWidget(QtWidgets.QWidget):
         return False
 
 
-def makeFlowchartWithPlot(nodes: List[Tuple[str, Type[Node]]],
+def makeFlowchartWithPlot(nodes: list[tuple[str, type[Node]]],
                           plotNodeName: str = 'plot') -> Flowchart:
     """create a linear FlowChart terminated with a plot node.
 
@@ -310,7 +310,7 @@ class ComplexRepresentation(LabeledOptions):
     log_MagAndPhase = "logMag/Phase"
 
 
-def determinePlotDataType(data: Optional[DataDictBase]) -> PlotDataType:
+def determinePlotDataType(data: DataDictBase | None) -> PlotDataType:
     """
     Analyze input data and determine most likely :class:`PlotDataType`.
 
@@ -341,7 +341,7 @@ def determinePlotDataType(data: Optional[DataDictBase]) -> PlotDataType:
         return PlotDataType.unknown
 
     if isinstance(data, MeshgridDataDict):
-        shape = data.shapes()[data.dependents()[0]]
+        _shape = data.shapes()[data.dependents()[0]]
 
         if len(data.axes()) == 2:
             return PlotDataType.grid2d
@@ -361,7 +361,7 @@ def determinePlotDataType(data: Optional[DataDictBase]) -> PlotDataType:
 class PlotItem:
     """Data class describing a plot item in :class:`.AutoFigureMaker`."""
     #: List of data arrays (independents and one dependent)
-    data: List[Union[np.ndarray, np.ma.MaskedArray]]
+    data: list[np.ndarray | np.ma.MaskedArray]
     #: unique ID of the plot item
     id: int
     #: ID of the subplot the item will be plotted in
@@ -369,11 +369,11 @@ class PlotItem:
     #: type of plot data (unknown is typically OK)
     plotDataType: PlotDataType = PlotDataType.unknown
     #: labels of the data arrays
-    labels: Optional[List[str]] = None
+    labels: list[str] | None = None
     #: options to be passed to plotting functions (depends on backend). Could be formatting options, for example.
-    plotOptions: Optional[Dict[str, Any]] = None
+    plotOptions: dict[str, Any] | None = None
     #: return value from the plot command (like matplotlib Artists)
-    plotReturn: Optional[Any] = None
+    plotReturn: Any | None = None
 
 
 @dataclass
@@ -382,7 +382,7 @@ class SubPlot:
     #: ID of the subplot (unique per figure)
     id: int
     #: list of subplot objects (type depends on backend)
-    axes: Optional[List[Any]] = None
+    axes: list[Any] | None = None
 
 
 class AutoFigureMaker:
@@ -421,10 +421,10 @@ class AutoFigureMaker:
         self.plotItems: OrderedDictType[int, PlotItem] = OrderedDict()
 
         #: ids of all main plot items (does not contain derived/secondary plot items)
-        self.plotIds: List = []
+        self.plotIds: list = []
 
         #: ids of all plot items, incl those who are 'joined' with 'main' plot items.
-        self.allPlotIds: List = []
+        self.allPlotIds: list = []
 
         #: how to represent complex data.
         #: must be set before adding data to the plot to have an effect.
@@ -433,15 +433,15 @@ class AutoFigureMaker:
         #: whether to combine 1D traces into one plot
         self.combineTraces: bool = False
 
-    def __enter__(self) -> "AutoFigureMaker":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: Optional[Type[BaseException]],
-                 exc_value: Optional[BaseException],
-                 traceback: Optional[TracebackType]) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc_value: BaseException | None,
+                 traceback: TracebackType | None) -> None:
 
         self._makeAxes()
-        for id in self.subPlots.keys():
+        for id in self.subPlots:
             self._makeSubPlot(id)
 
     # private methods
@@ -451,16 +451,14 @@ class AutoFigureMaker:
             if not isinstance(axes, list):
                 axes = [axes]
             self.subPlots[id] = SubPlot(id, axes)
-        return None
 
     def _makeSubPlot(self, id: int) -> None:
         items = self.subPlotItems(id)
-        for name, item in items.items():
+        for item in items.values():
             item.plotReturn = self.plot(item)
         self.formatSubPlot(id)
-        return None
 
-    def _splitComplexData(self, plotItem: PlotItem) -> List[PlotItem]:
+    def _splitComplexData(self, plotItem: PlotItem) -> list[PlotItem]:
         if plotItem.labels is None:
             plotItem.labels = [''] * len(plotItem.data)
         label = plotItem.labels[-1]
@@ -588,7 +586,7 @@ class AutoFigureMaker:
         :return: number of subplots
         """
         ids = []
-        for id, item in self.plotItems.items():
+        for item in self.plotItems.values():
             ids.append(item.subPlot)
         return len(set(ids))
 
@@ -604,16 +602,16 @@ class AutoFigureMaker:
                 items[id] = item
         return items
 
-    def subPlotLabels(self, subPlotId: int) -> List[List[str]]:
+    def subPlotLabels(self, subPlotId: int) -> list[list[str]]:
         """Get the data labels for a given subplot.
 
         :param subPlotId: ID of the subplot.
         :return: a list with one element per plot item in the subplot.
             Each element contains a list of the labels for that item.
         """
-        ret: List[List[str]] = []
+        ret: list[list[str]] = []
         items = self.subPlotItems(subPlotId)
-        for id, item in items.items():
+        for item in items.values():
             if item.labels is not None:
                 for i, l in enumerate(item.labels):
                     while (len(ret)) <= i:
@@ -621,9 +619,9 @@ class AutoFigureMaker:
                     ret[i].append(l)
         return ret
 
-    def addData(self, *data: Union[np.ndarray, np.ma.MaskedArray],
-                join: Optional[int] = None,
-                labels: Optional[List[str]] = None,
+    def addData(self, *data: np.ndarray | np.ma.MaskedArray,
+                join: int | None = None,
+                labels: list[str] | None = None,
                 plotDataType: PlotDataType = PlotDataType.unknown,
                 **plotOptions: Any) -> int:
         """Add data to the figure.
@@ -638,9 +636,8 @@ class AutoFigureMaker:
 
         if self.combineTraces and join is None:
             prev = self.previousPlotId()
-            if prev is not None:
-                if len(data) == 2 and len(self.plotItems[prev].data) == 2:
-                    join = prev
+            if prev is not None and len(data) == 2 and len(self.plotItems[prev].data) == 2:
+                join = prev
 
         id = _generate_auto_dict_key(self.plotItems)
 
@@ -669,7 +666,7 @@ class AutoFigureMaker:
         self.plotIds.append(id)
         return id
 
-    def previousPlotId(self) -> Optional[int]:
+    def previousPlotId(self) -> int | None:
         """Get the ID of the most recently added plot item.
         :return: the ID.
         """
@@ -694,7 +691,7 @@ class AutoFigureMaker:
         itemsInSubPlot = [i for i in self.allPlotIds if self.plotItems[i].subPlot == subPlotId]
         return itemsInSubPlot.index(plotId)
 
-    def plotIdsInSubPlot(self, subPlotId: int) -> List[int]:
+    def plotIdsInSubPlot(self, subPlotId: int) -> list[int]:
         """return all plot IDs in a given subplot
 
         :param subPlotId: ID of the subplot
@@ -703,19 +700,19 @@ class AutoFigureMaker:
         itemsInSubPlot = [i for i in self.allPlotIds if self.plotItems[i].subPlot == subPlotId]
         return itemsInSubPlot
 
-    def dataDimensionsInSubPlot(self, subPlotId: int) -> Dict[int, int]:
+    def dataDimensionsInSubPlot(self, subPlotId: int) -> dict[int, int]:
         """Determine what the data dimensions are in a subplot.
 
         :param subPlotId: ID of the subplot
         :return: dictionary with plot id as key, data dimension (i.e., number of independents) as value.
         """
-        ret: Dict[int, int] = {}
+        ret: dict[int, int] = {}
         for plotId in self.plotIdsInSubPlot(subPlotId):
             ret[plotId] = len(self.plotItems[plotId].data) - 1
         return ret
 
     # Methods to be implemented by inheriting classes
-    def makeSubPlots(self, nSubPlots: int) -> List[Any]:
+    def makeSubPlots(self, nSubPlots: int) -> list[Any]:
         """Generate the subplots. Called after all data has been added.
         Must be implemented by an inheriting class.
 
@@ -744,8 +741,8 @@ class AutoFigureMaker:
         raise NotImplementedError
 
 
-def _generate_auto_dict_key(d: Dict) -> int:
+def _generate_auto_dict_key(d: dict) -> int:
     guess = 0
-    while guess in d.keys():
+    while guess in d:
         guess += 1
     return guess

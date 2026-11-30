@@ -1,8 +1,9 @@
 import numpy as np
 
+from plottr.node.data_selector import DataSelector
+
 # from plottr.apps.tools import make_sequential_flowchart
 from plottr.node.tools import linearFlowchart
-from plottr.node.data_selector import DataSelector
 from plottr.utils import testdata
 
 
@@ -94,12 +95,12 @@ class TestSelectionButtons:
     def _mixed():
         from plottr.data.datadict import DataDictBase
         return DataDictBase(
-            trace1d=dict(values=np.arange(10.0), axes=['x']),
-            trace1d_b=dict(values=np.arange(10.0), axes=['x']),
-            x=dict(values=np.arange(10.0)),
-            map2d=dict(values=np.arange(20.0), axes=['x', 'y']),
-            map2d_b=dict(values=np.arange(20.0), axes=['x', 'y']),
-            y=dict(values=np.arange(20.0)),
+            trace1d={'values': np.arange(10.0), 'axes': ['x']},
+            trace1d_b={'values': np.arange(10.0), 'axes': ['x']},
+            x={'values': np.arange(10.0)},
+            map2d={'values': np.arange(20.0), 'axes': ['x', 'y']},
+            map2d_b={'values': np.arange(20.0), 'axes': ['x', 'y']},
+            y={'values': np.arange(20.0)},
         )
 
     def test_select_all(self, qtbot):
@@ -165,8 +166,8 @@ class TestSelectionButtons:
         assert count[0] == 1
 
     def test_empty_dataset(self, qtbot):
-        from plottr.gui.data_display import DataSelectionWidget
         from plottr.data.datadict import DataDictBase
+        from plottr.gui.data_display import DataSelectionWidget
         w = DataSelectionWidget(); qtbot.addWidget(w)
         w.setData(DataDictBase(), {})
         w.selectAll()

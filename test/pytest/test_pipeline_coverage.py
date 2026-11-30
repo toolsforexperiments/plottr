@@ -10,26 +10,24 @@ Uses two approaches:
 """
 import numpy as np
 import pytest
-from hypothesis import given, settings, HealthCheck
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from plottr.data.datadict import (
     DataDict,
-    DataDictBase,
     MeshgridDataDict,
     datadict_to_meshgrid,
     meshgrid_to_datadict,
 )
-from plottr.node.tools import linearFlowchart
-from plottr.node.node import Node
 from plottr.node.data_selector import DataSelector
-from plottr.node.grid import DataGridder, GridOption
-from plottr.node.dim_reducer import DimensionReducer, XYSelector, ReductionMethod
-from plottr.node.scaleunits import ScaleUnits
+from plottr.node.dim_reducer import DimensionReducer, ReductionMethod, XYSelector
 from plottr.node.filter.correct_offset import SubtractAverage
+from plottr.node.grid import DataGridder, GridOption
 from plottr.node.histogram import Histogrammer
+from plottr.node.node import Node
+from plottr.node.scaleunits import ScaleUnits
+from plottr.node.tools import linearFlowchart
 from plottr.utils import num
-
 
 # ---------------------------------------------------------------------------
 # Disable UI for all node classes within this module's tests only.
@@ -65,10 +63,10 @@ def make_griddable_dd(shape, ndeps=1):
 
     dd = DataDict()
     for i, ax in enumerate(ax_names):
-        dd[ax] = dict(values=grids[i].ravel(), axes=[], unit='V', label=ax)
+        dd[ax] = {"values": grids[i].ravel(), "axes": [], "unit": 'V', "label": ax}
     for j in range(ndeps):
-        dd[f'dep{j}'] = dict(values=np.random.randn(int(np.prod(shape))),
-                             axes=ax_names.copy(), unit='A', label=f'dep{j}')
+        dd[f'dep{j}'] = {"values": np.random.randn(int(np.prod(shape))),
+                             "axes": ax_names.copy(), "unit": 'A', "label": f'dep{j}'}
     dd.validate()
     return dd
 
@@ -82,10 +80,10 @@ def make_mesh(shape, ndeps=1):
 
     dd = MeshgridDataDict()
     for i, ax in enumerate(ax_names):
-        dd[ax] = dict(values=grids[i], axes=[], unit='V', label=ax)
+        dd[ax] = {"values": grids[i], "axes": [], "unit": 'V', "label": ax}
     for j in range(ndeps):
-        dd[f'dep{j}'] = dict(values=np.random.randn(*shape),
-                             axes=ax_names.copy(), unit='A', label=f'dep{j}')
+        dd[f'dep{j}'] = {"values": np.random.randn(*shape),
+                             "axes": ax_names.copy(), "unit": 'A', "label": f'dep{j}'}
     dd.validate()
     return dd
 
@@ -137,7 +135,7 @@ class TestDataDictOperationsHypothesis:
         """Gridding should produce a MeshgridDataDict with matching structure."""
         try:
             mesh = datadict_to_meshgrid(data)
-        except (ValueError, Exception):
+        except ValueError:
             # Some shapes may not grid cleanly; that's expected for edge cases
             return
         assert isinstance(mesh, MeshgridDataDict)
@@ -282,9 +280,9 @@ class TestDataGridderFC:
         ax_names = data.axes(data.dependents()[0])
         fc = linearFlowchart(('grid', DataGridder))
         fc.setInput(dataIn=data)
-        fc.nodes()['grid'].grid = GridOption.specifyShape, dict(
-            shape=shape, order=ax_names,
-        )
+        fc.nodes()['grid'].grid = GridOption.specifyShape, {
+            "shape": shape, "order": ax_names,
+        }
         out = fc.outputValues()['dataOut']
         assert out is not None
         assert isinstance(out, MeshgridDataDict)
@@ -423,8 +421,8 @@ class TestScaleUnitsFC:
     ])
     def test_si_prefix(self, qtbot, scale, prefix_substr):
         dd = DataDict(
-            x=dict(values=np.arange(5, dtype=float) * scale, unit='V'),
-            y=dict(values=np.arange(5, dtype=float), axes=['x'], unit='A'),
+            x={"values": np.arange(5, dtype=float) * scale, "unit": 'V'},
+            y={"values": np.arange(5, dtype=float), "axes": ['x'], "unit": 'A'},
         )
         dd.validate()
         fc = linearFlowchart(('su', ScaleUnits))
@@ -434,8 +432,8 @@ class TestScaleUnitsFC:
 
     def test_does_not_mutate(self, qtbot):
         dd = DataDict(
-            x=dict(values=np.arange(5, dtype=float) * 1e-9, unit='V'),
-            y=dict(values=np.arange(5, dtype=float), axes=['x'], unit='A'),
+            x={"values": np.arange(5, dtype=float) * 1e-9, "unit": 'V'},
+            y={"values": np.arange(5, dtype=float), "axes": ['x'], "unit": 'A'},
         )
         dd.validate()
         snap = snapshot_values(dd)

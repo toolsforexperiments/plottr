@@ -1,10 +1,10 @@
 from logging import getLogger
 from pathlib import Path
 
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler, FileSystemEvent
-from plottr import QtCore, Signal
 
+from plottr import QtCore, Signal
 
 logger = getLogger(__name__)
 

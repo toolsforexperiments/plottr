@@ -12,27 +12,46 @@ runs contained in the database. It does not to any handling or loading of
 data. it relies on the public qcodes API to get its information.
 """
 
-import os
-import time
-import sys
 import argparse
 import logging
-from typing import Any, Optional, Sequence, List, Dict, Iterable, Union, cast, Tuple, Mapping, TypedDict
+import os
+import sys
+import time
+from collections.abc import Iterable, Mapping, Sequence
+from typing import (
+    Any,
+    ClassVar,
+    TypedDict,
+    cast,
+)
 
-from numpy import rint
 import pandas
+from numpy import rint
 
-from plottr import QtCore, QtWidgets, Signal, Slot, QtGui, Flowchart, QAction, enableEventLoopGarbageCollection
+from plottr import (
+    Flowchart,
+    QAction,
+    QtCore,
+    QtGui,
+    QtWidgets,
+    Signal,
+    Slot,
+    enableEventLoopGarbageCollection,
+)
+from plottr.gui.widgets import (
+    FormLayoutWrapper,
+    MonitorIntervalInput,
+    dictToTreeWidgetItems,
+)
 
 from .. import log as plottrlog
-from ..data.qcodes_dataset import (get_runs_from_db_as_dataframe,
-                                   get_runs_from_db, get_runs_from_db_fast,
-                                   get_ds_structure, load_dataset_from)
+from ..data.qcodes_dataset import (
+    get_ds_structure,
+    get_runs_from_db_fast,
+    load_dataset_from,
+)
 from ..data.qcodes_db_overview import get_db_overview
-from plottr.gui.widgets import MonitorIntervalInput, FormLayoutWrapper, dictToTreeWidgetItems
-
-from .autoplot import autoplotQcodesDataset, QCAutoPlotMainWindow
-
+from .autoplot import QCAutoPlotMainWindow, autoplotQcodesDataset
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -44,7 +63,7 @@ _SELECT_DATE_HINT = "Select a date on the left to browse datasets."
 
 #: Mapping of display names to plot widget classes for the backend selector.
 #: Populated lazily on first access.
-_PLOT_BACKENDS: Dict[str, type] = {}
+_PLOT_BACKENDS: dict[str, type] = {}
 
 #: Organization and application names used by QSettings to persist per-user
 #: preferences (selected plot backend, etc.). QSettings picks an OS-native
@@ -54,7 +73,7 @@ _QSETTINGS_APP = 'inspectr'
 _BACKEND_SETTING_KEY = 'plotBackend'
 
 
-def _get_plot_backends() -> Dict[str, type]:
+def _get_plot_backends() -> dict[str, type]:
     """Lazily populate and return the backend mapping."""
     if not _PLOT_BACKENDS:
         from plottr.plot.mpl.autoplot import AutoPlot as MPLAutoPlot
@@ -64,7 +83,7 @@ def _get_plot_backends() -> Dict[str, type]:
     return _PLOT_BACKENDS
 
 
-def _backend_name_for_class(cls: Optional[type]) -> Optional[str]:
+def _backend_name_for_class(cls: type | None) -> str | None:
     """Return the display name for a plot widget class, or None if unknown."""
     for name, backend_cls in _get_plot_backends().items():
         if backend_cls is cls:
@@ -72,7 +91,7 @@ def _backend_name_for_class(cls: Optional[type]) -> Optional[str]:
     return None
 
 
-def _load_saved_backend() -> Optional[str]:
+def _load_saved_backend() -> str | None:
     """Read the previously-saved backend choice from QSettings.
 
     :return: backend name (e.g. 'matplotlib', 'pyqtgraph'), or None if no
@@ -99,7 +118,7 @@ class DateList(QtWidgets.QListWidget):
     datesSelected = Signal(list)
     fileDropped = Signal(str)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.setAcceptDrops(True)
@@ -150,7 +169,7 @@ class DateList(QtWidgets.QListWidget):
         url = event.mimeData().urls()[0].toLocalFile()
         self.fileDropped.emit(url)
 
-    def mimeTypes(self) -> List[str]:
+    def mimeTypes(self) -> list[str]:
         return ([
             'text/uri-list',
             'application/x-qabstractitemmodeldatalist',
@@ -178,13 +197,13 @@ class SortableTreeWidgetItem(QtWidgets.QTreeWidgetItem):
 class RunList(QtWidgets.QTreeWidget):
     """Shows the list of runs for a given date selection."""
 
-    cols = ['Run ID', 'Tag', 'Experiment', 'Sample', 'Name', 'Started', 'Completed', 'Records', 'GUID']
-    tag_dict = {'': '', 'star': '⭐', 'cross': '❌'}
+    cols: ClassVar[list[str]] = ['Run ID', 'Tag', 'Experiment', 'Sample', 'Name', 'Started', 'Completed', 'Records', 'GUID']
+    tag_dict: ClassVar[dict[str, str]] = {'': '', 'star': '⭐', 'cross': '❌'}
 
     runSelected = Signal(int)
     runActivated = Signal(int)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.setColumnCount(len(self.cols))
@@ -341,7 +360,7 @@ class RunInfo(QtWidgets.QTreeWidget):
     #: Argument is the QTreeWidgetItem to populate.
     _snapshotRequested = Signal(object)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.setHeaderLabels(['Key', 'Value'])
@@ -351,14 +370,14 @@ class RunInfo(QtWidgets.QTreeWidget):
         # can be scrolled through without jumping to the next row.
         self.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollPerPixel)
 
-        self._snapshotItem: Optional[QtWidgets.QTreeWidgetItem] = None
-        self._snapshotData: Optional[dict] = None
+        self._snapshotItem: QtWidgets.QTreeWidgetItem | None = None
+        self._snapshotData: dict | None = None
         self._snapshotLoaded = False
 
         self.itemExpanded.connect(self._onItemExpanded)
 
     @Slot(dict)
-    def setInfo(self, infoDict: Dict[str, Union[dict, str]]) -> None:
+    def setInfo(self, infoDict: dict[str, dict | str]) -> None:
         self.clear()
         self._snapshotItem = None
         self._snapshotData = None
@@ -438,7 +457,7 @@ class LoadDBProcess(QtCore.QObject):
 
     def __init__(self) -> None:
         super().__init__()
-        self.path: Optional[str] = None
+        self.path: str | None = None
 
     def setPath(self, path: str) -> None:
         self.path = path
@@ -447,14 +466,14 @@ class LoadDBProcess(QtCore.QObject):
     def loadDB(self) -> None:
         assert self.path is not None
 
-        overview: Optional[Dict[int, Any]] = None
+        overview: dict[int, Any] | None = None
         if self.use_fast_sql:
             try:
                 overview = get_db_overview(self.path,
                                            extra_columns=['inspectr_tag'])
             except Exception as e:
                 LOGGER.warning(f"Fast SQL overview failed, falling back to "
-                               f"qcodes API: {e}")
+                               f"qcodes API: {e}", exc_info=True)
                 overview = None
 
         if overview is None:
@@ -486,13 +505,13 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
     #: run to the widget that displays the information
     _sendInfo = Signal(dict)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
-                 dbPath: Optional[str] = None,
-                 plotWidgetClass: Optional[type] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
+                 dbPath: str | None = None,
+                 plotWidgetClass: type | None = None):
         """Constructor for :class:`QCodesDBInspector`."""
         super().__init__(parent)
 
-        self._plotWindows: Dict[int, WindowDict] = {}
+        self._plotWindows: dict[int, WindowDict] = {}
 
         # If no explicit backend class is requested, fall back to whatever
         # the user picked the last time they used inspectr (persisted via
@@ -505,14 +524,14 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
         self._plotWidgetClass = plotWidgetClass
 
         self.filepath = dbPath
-        self.dbdf: Optional[pandas.DataFrame] = None
+        self.dbdf: pandas.DataFrame | None = None
         self.monitor = QtCore.QTimer()
 
         # flag for determining what has been loaded so far.
         # * None: nothing opened yet.
         # * -1: empty DS open.
         # * any value > 0: run ID from the most recent loading.
-        self.latestRunId: Optional[int] = None
+        self.latestRunId: int | None = None
 
         self.setWindowTitle('Plottr | QCoDeS dataset inspectr')
 
@@ -520,7 +539,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
 
         # Main Selection widgets
         self.dateList = DateList()
-        self._selected_dates: Tuple[str, ...] = ()
+        self._selected_dates: tuple[str, ...] = ()
         self.runList = RunList()
         self.runInfo = RunInfo()
 
@@ -663,7 +682,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
         if self.monitor.isActive():
             self.monitor.stop()
 
-        for runId, info in self._plotWindows.items():
+        for info in self._plotWindows.values():
             info['window'].close()
 
     @Slot()
@@ -696,21 +715,20 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
             LOGGER.info(f"Opening: {path}")
             self.loadFullDB(path=path)
 
-    def loadFullDB(self, path: Optional[str] = None) -> None:
+    def loadFullDB(self, path: str | None = None) -> None:
         if path is not None:
             self.filepath = path
 
-        if self.filepath is not None:
-            if not self.loadDBThread.isRunning():
-                # Reset to "just opened" state: clear all UI and cached data
-                # so the user sees a clean loading experience regardless of
-                # whether this is a new file or a reload of the same file.
-                self.latestRunId = None
-                self.dbdf = None
-                self.dateList.clear()
-                self.runList.clear()
-                self.runList.setOverlayText("Loading database...")
-                self.loadDBProcess.setPath(self.filepath)
+        if self.filepath is not None and not self.loadDBThread.isRunning():
+            # Reset to "just opened" state: clear all UI and cached data
+            # so the user sees a clean loading experience regardless of
+            # whether this is a new file or a reload of the same file.
+            self.latestRunId = None
+            self.dbdf = None
+            self.dateList.clear()
+            self.runList.clear()
+            self.runList.setOverlayText("Loading database...")
+            self.loadDBProcess.setPath(self.filepath)
 
     @Slot(int, int)
     def onLoadProgress(self, current: int, total: int) -> None:
@@ -722,7 +740,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
             LOGGER.debug('DB reloaded with no new data. Skipping update.')
             self.runList.setOverlayText(
                 _SELECT_DATE_HINT)
-            return None
+            return
 
         if self.latestRunId is not None and self.dbdf is not None and dbdf.size > 0:
             # Incremental load: merge new rows into existing dataframe
@@ -809,7 +827,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
         show_also_cross = self.showAlsoCrossAction.isChecked()
         # Pandas types cannot infer that this dataframe will be
         # using int as index and Dict[str, str] as keys
-        selection_dict = cast(Dict[int, Dict[str,str]], selection.to_dict(orient='index'))
+        selection_dict = cast(dict[int, dict[str,str]], selection.to_dict(orient='index'))
         self.runList.setRuns(selection_dict, show_only_star, show_also_cross)
 
     ### handling user selections
@@ -821,7 +839,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
             old_dates = self._selected_dates
             # Pandas types cannot infer that this dataframe will be
             # using int as index and Dict[str, str] as keys
-            selection_dict = cast(Dict[int, Dict[str,str]], selection.to_dict(orient='index'))
+            selection_dict = cast(dict[int, dict[str,str]], selection.to_dict(orient='index'))
             if not all(date in old_dates for date in dates):
                 show_only_star = self.showOnlyStarAction.isChecked()
                 show_also_cross = self.showAlsoCrossAction.isChecked()
@@ -838,17 +856,14 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
     @Slot(int)
     def setRunSelection(self, runId: int) -> None:
         assert self.filepath is not None
-        if sys.version_info >= (3, 11):
-            ds = load_dataset_from(self.filepath, runId, read_only=True)
-        else:
-            ds = load_dataset_from(self.filepath, runId)
+        ds = load_dataset_from(self.filepath, runId, read_only=True)
         snap = None
         if hasattr(ds, 'snapshot'):
             snap = ds.snapshot
 
-        structure = cast(Dict[str, dict], get_ds_structure(ds))
+        structure = cast(dict[str, dict], get_ds_structure(ds))
         # cast away typed dict so we can pop a key
-        for k, v in structure.items():
+        for v in structure.values():
             v.pop('values')
         contentInfo = {'Data structure': structure,
                        'Metadata': ds.metadata,
@@ -882,10 +897,7 @@ class QCodesDBInspector(QtWidgets.QMainWindow):
         # set tag in the database
         assert self.filepath is not None
         runId = int(item.text(0))
-        if sys.version_info >= (3, 11):
-            ds = load_dataset_from(self.filepath, runId, read_only=False)
-        else:
-            ds = load_dataset_from(self.filepath, runId)
+        ds = load_dataset_from(self.filepath, runId, read_only=False)
         ds.add_metadata('inspectr_tag', tag)
 
         # set tag in self.dbdf
@@ -922,15 +934,15 @@ class WindowDict(TypedDict):
     window: QCAutoPlotMainWindow
 
 
-def inspectr(dbPath: Optional[str] = None,
-             plotWidgetClass: Optional[type] = None) -> QCodesDBInspector:
+def inspectr(dbPath: str | None = None,
+             plotWidgetClass: type | None = None) -> QCodesDBInspector:
     win = QCodesDBInspector(dbPath=dbPath, plotWidgetClass=plotWidgetClass)
     return win
 
 
-def main(dbPath: Optional[str], log_level: Union[int, str] = logging.WARNING,
-         plotWidgetClass: Optional[type] = None) -> None:
-    app = QtWidgets.QApplication([])
+def main(dbPath: str | None, log_level: int | str = logging.WARNING,
+         plotWidgetClass: type | None = None) -> None:
+    _app = QtWidgets.QApplication([])
     plottrlog.enableStreamHandler(True, log_level)
 
     win = inspectr(dbPath=dbPath, plotWidgetClass=plotWidgetClass)

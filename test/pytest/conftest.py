@@ -1,8 +1,7 @@
 import gc
 
-import pytest
 import numpy as np
-
+import pytest
 from qcodes.dataset import (
     Measurement,
     initialise_or_create_database_at,

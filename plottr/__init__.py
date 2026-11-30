@@ -1,12 +1,11 @@
-from typing import TYPE_CHECKING, List, Tuple, Dict, Any, Optional
-from importlib.abc import Loader
-from importlib.util import spec_from_file_location, module_from_spec
 import gc
 import logging
 import os
-import sys
 import signal
-
+import sys
+from importlib.abc import Loader
+from importlib.util import module_from_spec, spec_from_file_location
+from typing import TYPE_CHECKING, Any
 
 # Logic here: for mypy to work, we need to import the Qt modules to have the correct types/stubs.
 # For type checking we use PySide6, at runtime we use qtpy for backend abstraction.
@@ -22,7 +21,7 @@ if TYPE_CHECKING:
     API_NAME = 'PySide6'
 else:
     import qtpy
-    from qtpy import QtCore, QtGui, QtWidgets, API_NAME
+    from qtpy import QtCore, QtGui, QtWidgets
 
     Signal = QtCore.Signal
     Slot = QtCore.Slot
@@ -37,8 +36,10 @@ else:
         QAction = QtWidgets.QAction
         QActionGroup = QtWidgets.QActionGroup
 
-from pyqtgraph.flowchart import Flowchart as pgFlowchart, Node as pgNode
+from pyqtgraph.flowchart import Flowchart as pgFlowchart
+from pyqtgraph.flowchart import Node as pgNode
 from pyqtgraph.util.garbage_collector import GarbageCollector
+
 Flowchart = pgFlowchart
 NodeBase = pgNode
 
@@ -65,7 +66,7 @@ def qtapp() -> QtWidgets.QApplication:
     return app
 
 
-_garbageCollector: Optional[GarbageCollector] = None
+_garbageCollector: GarbageCollector | None = None
 
 
 def enableEventLoopGarbageCollection(app: QtCore.QCoreApplication,
@@ -103,7 +104,7 @@ def _collectGarbage() -> None:
     gc.collect()
 
 
-def configPaths() -> Tuple[str, str, str]:
+def configPaths() -> tuple[str, str, str]:
     """Get the folders where plottr looks for config files.
 
     :return: List of absolute paths, in order of priority:
@@ -117,7 +118,7 @@ def configPaths() -> Tuple[str, str, str]:
     return cwd, user, builtIn
 
 
-def configFiles(fileName: str) -> List[str]:
+def configFiles(fileName: str) -> list[str]:
     """Get available config files with the given file name.
 
     :param fileName: file name, without path
@@ -132,8 +133,8 @@ def configFiles(fileName: str) -> List[str]:
     return ret
 
 
-def config(names: Optional[List[str]] = None) -> \
-        Dict[str, Any]:
+def config(names: list[str] | None = None) -> \
+        dict[str, Any]:
     """Return the plottr configuration as a dictionary.
 
     Each config file found is expected to contain a dictionary with name
@@ -170,7 +171,7 @@ def config(names: Optional[List[str]] = None) -> \
     for name in names:
         modn = f"plottrcfg_{name}"
         filen = f"{modn}.py"
-        this_cfg: Dict[str, Any] = {}
+        this_cfg: dict[str, Any] = {}
         for filep in configFiles(filen)[::-1]:
             spec = spec_from_file_location(modn, filep)
             if spec is None:
@@ -185,8 +186,8 @@ def config(names: Optional[List[str]] = None) -> \
     return config
 
 
-def config_entry(*path: str, default: Optional[Any] = None,
-                 names: Optional[List[str]] = None) -> Any:
+def config_entry(*path: str, default: Any | None = None,
+                 names: list[str] | None = None) -> Any:
     """Get a specific config value.
 
     ..Example: If the config is:: python

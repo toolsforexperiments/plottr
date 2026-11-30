@@ -7,29 +7,31 @@ Provides file-storage tools for the DataDict class.
     The lock file has the following format: ~<file_name>.lock. The file lock will get deleted even if the program
     crashes. If the process is suddenly stopped however, we cannot guarantee that the file lock will be deleted.
 """
-import os
-import logging
-import time
 import datetime
-import uuid
 import json
+import logging
+import os
 import shutil
+import time
+import uuid
+from collections.abc import Collection
 from enum import Enum
-from typing import Any, Union, Optional, Dict, Type, Collection
-from types import TracebackType
 from pathlib import Path
+from types import TracebackType
+from typing import Any, Self
 
-import numpy as np
 import h5py
-
+import numpy as np
 from qcodes.utils import NumpyJSONEncoder
-from plottr import Signal, Slot, QtWidgets, QtCore
+
+from plottr import QtCore, QtWidgets, Signal, Slot
 
 from ..node import (
-    Node, NodeWidget, updateOption,
+    Node,
+    NodeWidget,
+    updateOption,
 )
-
-from .datadict import DataDict, is_meta_key, DataDictBase
+from .datadict import DataDict, DataDictBase, is_meta_key
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -129,7 +131,7 @@ def add_cur_time_attr(h5obj: Any, name: str = 'creation',
 
 # elementary reading/writing
 
-def _data_file_path(file: Union[str, Path], init_directory: bool = False) -> Path:
+def _data_file_path(file: str | Path, init_directory: bool = False) -> Path:
     """Get the full filepath of the data file.
     If `init_directory` is True, then create the parent directory."""
 
@@ -143,10 +145,10 @@ def _data_file_path(file: Union[str, Path], init_directory: bool = False) -> Pat
 
 
 def datadict_to_hdf5(datadict: DataDict,
-                     path: Union[str, Path],
+                     path: str | Path,
                      groupname: str = 'data',
                      append_mode: AppendMode = AppendMode.new,
-                     file_timeout: Optional[float] = None) -> None:
+                     file_timeout: float | None = None) -> None:
     """Write a DataDict to DDH5
 
     Note: Meta data is only written during initial writing of the dataset.
@@ -236,13 +238,13 @@ def init_file(f: h5py.File,
         f.flush()
 
 
-def datadict_from_hdf5(path: Union[str, Path],
+def datadict_from_hdf5(path: str | Path,
                        groupname: str = 'data',
-                       startidx: Union[int, None] = None,
-                       stopidx: Union[int, None] = None,
+                       startidx: int | None = None,
+                       stopidx: int | None = None,
                        structure_only: bool = False,
                        ignore_unequal_lengths: bool = True,
-                       file_timeout: Optional[float] = None) -> DataDict:
+                       file_timeout: float | None = None) -> DataDict:
     """Load a DataDict from file.
 
     :param path: Full filepath without the file extension.
@@ -288,7 +290,7 @@ def datadict_from_hdf5(path: Union[str, Path],
 
         for k in keys:
             ds = grp[k]
-            entry: Dict[str, Union[Collection[Any], np.ndarray]] = dict(values=np.array([]), )
+            entry: dict[str, Collection[Any] | np.ndarray] = {'values': np.array([]), }
 
             if 'axes' in ds.attrs:
                 entry['axes'] = deh5ify(ds.attrs['axes']).tolist()
@@ -316,7 +318,7 @@ def datadict_from_hdf5(path: Union[str, Path],
     return dd
 
 
-def all_datadicts_from_hdf5(path: Union[str, Path], file_timeout: Optional[float] = None, **kwargs: Any) -> Dict[str, Any]:
+def all_datadicts_from_hdf5(path: str | Path, file_timeout: float | None = None, **kwargs: Any) -> dict[str, Any]:
     """
     Loads all the DataDicts contained on a single HDF5 file. Returns a dictionary with the group names as keys and
     the DataDicts as the values of that key.
@@ -332,7 +334,7 @@ def all_datadicts_from_hdf5(path: Union[str, Path], file_timeout: Optional[float
 
     ret = {}
     with FileOpener(filepath, 'r', file_timeout) as f:
-        keys = [k for k in f.keys()]
+        keys = [k for k in f]
     for k in keys:
         ret[k] = datadict_from_hdf5(path=path, groupname=k, file_timeout=file_timeout, **kwargs)
     return ret
@@ -352,9 +354,9 @@ class FileOpener:
         unlocked again
    """
 
-    def __init__(self, path: Union[Path, str],
+    def __init__(self, path: Path | str,
                  mode: str = 'r',
-                 timeout: Optional[float] = None,
+                 timeout: float | None = None,
                  test_delay: float = 0.1):
         self.path = Path(path)
         self.lock_path = self.path.parent.joinpath("~" + str(self.path.stem) + '.lock')
@@ -368,16 +370,16 @@ class FileOpener:
             self.timeout = timeout
         self.test_delay = test_delay
 
-        self.file: Optional[h5py.File] = None
+        self.file: h5py.File | None = None
 
     def __enter__(self) -> h5py.File:
         self.file = self.open_when_unlocked()
         return self.file
 
     def __exit__(self,
-                 exc_type: Optional[Type[BaseException]],
-                 exc_value: Optional[BaseException],
-                 exc_traceback: Optional[TracebackType]) -> None:
+                 exc_type: type[BaseException] | None,
+                 exc_value: BaseException | None,
+                 exc_traceback: TracebackType | None) -> None:
         try:
             assert self.file is not None
             self.file.close()
@@ -459,7 +461,7 @@ class DDH5Loader(Node):
     setProcessOptions = Signal(str, str)
 
     def __init__(self, name: str):
-        self._filepath: Optional[str] = None
+        self._filepath: str | None = None
         self._groupname: str = 'data'
 
         super().__init__(name)
@@ -475,7 +477,7 @@ class DDH5Loader(Node):
         self.setProcessOptions.connect(self.loadingWorker.setPathAndGroup)
 
     @property
-    def filepath(self) -> Optional[str]:
+    def filepath(self) -> str | None:
         return self._filepath
 
     @filepath.setter
@@ -494,7 +496,7 @@ class DDH5Loader(Node):
 
     # Data processing #
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Any]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, Any] | None:
 
         # TODO: maybe needs an optional way to read only new data from file? -- can make that an option
 
@@ -510,9 +512,9 @@ class DDH5Loader(Node):
         return None
 
     @Slot(object)
-    def onThreadComplete(self, data: Optional[DataDict]) -> None:
+    def onThreadComplete(self, data: DataDict | None) -> None:
         if data is None:
-            return None
+            return
 
         title = f"{self.filepath}"
         data.add_meta('title', title)
@@ -532,12 +534,12 @@ class _Loader(QtCore.QObject):
 
     dataLoaded = Signal(object)
 
-    def __init__(self, filepath: Optional[str], groupname: Optional[str]) -> None:
+    def __init__(self, filepath: str | None, groupname: str | None) -> None:
         super().__init__()
         self.filepath = filepath
         self.groupname = groupname
 
-    def setPathAndGroup(self, filepath: Optional[str], groupname: Optional[str]) -> None:
+    def setPathAndGroup(self, filepath: str | None, groupname: str | None) -> None:
         self.filepath = filepath
         self.groupname = groupname
 
@@ -551,7 +553,7 @@ class _Loader(QtCore.QObject):
         return True
 
 
-class DDH5Writer(object):
+class DDH5Writer:
     """Context manager for writing data to DDH5.
     Based on typical needs in taking data in an experimental physics lab.
 
@@ -579,12 +581,12 @@ class DDH5Writer(object):
 
     def __init__(self,
                  datadict: DataDict,
-                 basedir: Union[str, Path] = '.',
+                 basedir: str | Path = '.',
                  groupname: str = 'data',
-                 name: Optional[str] = None,
+                 name: str | None = None,
                  filename: str = 'data',
-                 filepath: Optional[Union[str, Path]] = None,
-                 file_timeout: Optional[float] = None):
+                 filepath: str | Path | None = None,
+                 file_timeout: float | None = None):
         """Constructor for :class:`.DDH5Writer`"""
 
         self.basedir = Path(basedir)
@@ -597,7 +599,7 @@ class DDH5Writer(object):
         self.groupname = groupname
         self.filename = Path(filename)
 
-        self.filepath: Optional[Path] = None
+        self.filepath: Path | None = None
         if filepath is not None:
             self.filepath = Path(filepath)
 
@@ -605,12 +607,12 @@ class DDH5Writer(object):
         self.file_timeout = file_timeout
         self.uuid = uuid.uuid1()
 
-    def __enter__(self) -> "DDH5Writer":
+    def __enter__(self) -> Self:
         if self.filepath is None:
             self.filepath = _data_file_path(self.data_file_path(), True)
         logger.info(f'Data location: {self.filepath}')
 
-        nrecords: Optional[int] = self.datadict.nrecords()
+        nrecords: int | None = self.datadict.nrecords()
         if nrecords is not None and nrecords > 0:
             datadict_to_hdf5(self.datadict,
                              str(self.filepath),
@@ -620,9 +622,9 @@ class DDH5Writer(object):
         return self
 
     def __exit__(self,
-                 exc_type: Optional[Type[BaseException]],
-                 exc_value: Optional[BaseException],
-                 exc_traceback: Optional[TracebackType]) -> None:
+                 exc_type: type[BaseException] | None,
+                 exc_value: BaseException | None,
+                 exc_traceback: TracebackType | None) -> None:
         assert self.filepath is not None
         with FileOpener(self.filepath, 'a', timeout=self.file_timeout) as f:
             add_cur_time_attr(f.require_group(self.groupname), name='close')
@@ -692,14 +694,14 @@ class DDH5Writer(object):
 
     # convenience methods for saving things in the same directory as the ddh5 file
 
-    def add_tag(self, tags: Union[str, Collection[str]]) -> None:
+    def add_tag(self, tags: str | Collection[str]) -> None:
         assert self.filepath is not None
         if isinstance(tags, str):
             tags = [tags]
         for tag in tags:
             open(self.filepath.parent / f"{tag}.tag", "x").close()
 
-    def backup_file(self, paths: Union[str, Collection[str]]) -> None:
+    def backup_file(self, paths: str | Collection[str]) -> None:
         assert self.filepath is not None
         if isinstance(paths, str):
             paths = [paths]
