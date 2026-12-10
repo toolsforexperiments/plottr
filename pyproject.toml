@@ -33,7 +33,6 @@ dependencies = [
     "versioningit>=2.2.1",
     "watchdog>=2.3",
     "pyzmq>=25.1.1",
-    "unicodeit>=0.7.5",
 ]
 dynamic = ["version"]
 
@@ -117,7 +116,6 @@ module = [
     "pyqtgraph.*",
     "xhistogram.*",
     "ruamel.*",
-    "unicodeit",
 ]
 ignore_missing_imports = true
 

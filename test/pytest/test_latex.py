@@ -27,9 +27,7 @@ class TestGreekLetters:
 
 class TestMathSymbols:
     def test_hbar(self):
-        result = latex_to_html(r'\hbar')
-        # unicodeit may return ℏ (U+210F) or ħ (U+0127) depending on version
-        assert result in ('\u0127', '\u210f')
+        assert latex_to_html(r'\hbar') == '\u210f'
 
     def test_partial(self):
         assert latex_to_html(r'\partial') == '\u2202'
@@ -42,6 +40,25 @@ class TestMathSymbols:
 
     def test_sum(self):
         assert latex_to_html(r'\sum') == '\u2211'
+
+    def test_whole_command_names_only(self):
+        """Commands sharing a prefix with another symbol are not split."""
+        assert latex_to_html(r'\omicron') == '\u03bf'
+        assert latex_to_html(r'\left( x \right)') == '( x )'
+
+    def test_unknown_command_unchanged(self):
+        assert latex_to_html(r'\unknowncmd x') == r'\unknowncmd x'
+
+
+class TestAccentsAndFonts:
+    def test_hat(self):
+        assert latex_to_html(r'\hat{x}') == 'x\u0302'
+
+    def test_accent_on_symbol(self):
+        assert latex_to_html(r'\vec{\mu}') == '\u03bc\u20d7'
+
+    def test_mathrm_subscript(self):
+        assert latex_to_html(r'$V_{\mathrm{g}}$') == 'V<sub>g</sub>'
 
 
 class TestSubscripts:
@@ -125,6 +142,10 @@ class TestPassthrough:
 
     def test_plain_underscore_single(self):
         assert latex_to_html('x_0') == 'x_0'
+
+    def test_plain_underscore_in_latex_label(self):
+        """Bare underscores survive even when the label contains LaTeX."""
+        assert latex_to_html(r'$\alpha$ gate_voltage (V)') == '\u03b1 gate_voltage (V)'
 
 
 class TestRealWorldLabels:
