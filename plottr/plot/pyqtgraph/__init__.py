@@ -1,11 +1,8 @@
-from typing import List
-
 import pyqtgraph as pg
 
 from plottr import config_entry as getcfg
 
-
-__all__: List[str] = []
+__all__: list[str] = []
 
 
 bg = getcfg('main', 'pyqtgraph', 'background', default='w')

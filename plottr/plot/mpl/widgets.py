@@ -3,22 +3,25 @@
 """
 
 import io
-from typing import Tuple, Optional, List, Dict
 
 from matplotlib import rcParams
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.backend_bases import LocationEvent, MouseButton, Event
+from matplotlib.backend_bases import Event, LocationEvent, MouseButton
 from matplotlib.backends.backend_qtagg import (
     FigureCanvasQTAgg as FCanvas,
+)
+from matplotlib.backends.backend_qtagg import (
     NavigationToolbar2QT as NavBar,
 )
+from matplotlib.figure import Figure
 from matplotlib.text import Text
 
-from plottr import QtWidgets, QtGui, QtCore, Signal, config as plottrconfig
+from plottr import QtCore, QtGui, QtWidgets, Signal
+from plottr import config as plottrconfig
 from plottr.data.datadict import DataDictBase
-from plottr.gui.tools import widgetDialog, dpiScalingFactor
-from ..base import PlotWidget, PlotWidgetContainer, ClipboardMessageMixin
+from plottr.gui.tools import dpiScalingFactor, widgetDialog
+
+from ..base import ClipboardMessageMixin, PlotWidget, PlotWidgetContainer
 
 
 class MPLNavBar(ClipboardMessageMixin, NavBar):
@@ -53,7 +56,7 @@ class MPLPlot(FCanvas):
     #: Signal(str) -- emitted when content is copied to the clipboard, with a message describing what was copied.
     clipboardCopied = Signal(str)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None,
+    def __init__(self, parent: QtWidgets.QWidget | None = None,
                  width: float = 4.0, height: float = 3.0, dpi: int = 150,
                  constrainedLayout: bool = True):
         """
@@ -70,12 +73,12 @@ class MPLPlot(FCanvas):
                           constrained_layout=constrainedLayout)
         super().__init__(self.fig)
 
-        self.axes: List[Axes] = []
+        self.axes: list[Axes] = []
         self._tightLayout = False
         self._showInfo = False
-        self._infoArtist: Optional[Text] = None
+        self._infoArtist: Text | None = None
         self._info = ''
-        self._meta_info: Dict[str, str] = {}
+        self._meta_info: dict[str, str] = {}
         self._constrainedLayout = constrainedLayout
 
         self.clearFig()
@@ -125,7 +128,7 @@ class MPLPlot(FCanvas):
                 0.02, 0.9, self._info,
                 fontsize='small',
                 verticalalignment='top',
-                bbox=dict(boxstyle='round', facecolor='white', alpha=0.67, lw=1, ec='k')
+                bbox={'boxstyle': 'round', 'facecolor': 'white', 'alpha': 0.67, 'lw': 1, 'ec': 'k'}
             )
         self.draw()
 
@@ -155,7 +158,7 @@ class MPLPlot(FCanvas):
                 return
             clipboard = QtWidgets.QApplication.clipboard()
             if event.xdata is not None and event.ydata is not None:
-                coord_info_string = '({:.8g}, {:.8g})'.format(event.xdata, event.ydata)
+                coord_info_string = f'({event.xdata:.8g}, {event.ydata:.8g})'
                 clipboard.setText(coord_info_string)
                 self.clipboardCopied.emit(f"Copied {coord_info_string} to clipboard")
 
@@ -172,7 +175,7 @@ class MPLPlot(FCanvas):
         self._info = info
         self.updateInfo()
 
-    def setMetaInfo(self, meta_info: Dict[str, str]) -> None:
+    def setMetaInfo(self, meta_info: dict[str, str]) -> None:
         self._meta_info = meta_info
 
 
@@ -182,7 +185,7 @@ class MPLPlotWidget(PlotWidget):
     Per default, add a canvas and the matplotlib NavBar.
     """
 
-    def __init__(self, parent: Optional[PlotWidgetContainer] = None):
+    def __init__(self, parent: PlotWidgetContainer | None = None):
         super().__init__(parent=parent)
 
         #: the plot widget
@@ -252,7 +255,7 @@ class MPLPlotWidget(PlotWidget):
         self.mplBar.clearClipboardMessage()
 
 
-def figureDialog() -> Tuple[Figure, QtWidgets.QDialog]:
+def figureDialog() -> tuple[Figure, QtWidgets.QDialog]:
     """Make a dialog window containing a :class:`.MPLPlotWidget`.
 
     :return: The figure object of the plot, and the dialog window object.

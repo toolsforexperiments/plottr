@@ -2,7 +2,6 @@
 
 Tools for numerical operations.
 """
-from typing import List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -16,7 +15,7 @@ NUMTYPES = INTTYPES + FLOATTYPES
 
 
 def largest_numtype(arr: np.ndarray, include_integers: bool = True) \
-        -> Union[None, type]:
+        -> None | type:
     """
     Get the largest numerical type present in an array.
     :param arr: input array
@@ -31,9 +30,7 @@ def largest_numtype(arr: np.ndarray, include_integers: bool = True) \
     if arr.size == 0:
         return None
     if arr.dtype != object:
-        if np.issubdtype(arr.dtype, np.complexfloating):
-            return arr.dtype.type
-        elif np.issubdtype(arr.dtype, np.floating):
+        if np.issubdtype(arr.dtype, np.complexfloating) or np.issubdtype(arr.dtype, np.floating):
             return arr.dtype.type
         elif np.issubdtype(arr.dtype, np.integer):
             if include_integers:
@@ -54,8 +51,7 @@ def largest_numtype(arr: np.ndarray, include_integers: bool = True) \
     for t in types:
         if t in ok_types:
             idx = ok_types.index(t)
-            if idx > curidx:
-                curidx = idx
+            curidx = max(curidx, idx)
 
     if curidx > -1:
         return ok_types[curidx]
@@ -65,7 +61,7 @@ def largest_numtype(arr: np.ndarray, include_integers: bool = True) \
         return None
 
 
-def _are_close(a: np.ndarray, b: np.ndarray, rtol: float = 1e-8) -> Union[np.ndarray, np.bool_]:
+def _are_close(a: np.ndarray, b: np.ndarray, rtol: float = 1e-8) -> np.ndarray | np.bool_:
     return np.isclose(a, b, rtol=rtol)
 
 
@@ -88,7 +84,7 @@ def is_invalid(a: np.ndarray) -> np.ndarray:
         return np.zeros(a.shape, dtype=bool)
     else:
         # object arrays: check for None and NaN
-        isnone = a == None  # noqa: E711 — element-wise check
+        isnone = a == None
         try:
             return isnone | np.isnan(a)
         except (TypeError, ValueError):
@@ -100,7 +96,7 @@ def _are_invalid(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def arrays_equal(a: np.ndarray, b: np.ndarray,
-                 rtol: Optional[float] = None) -> bool:
+                 rtol: float | None = None) -> bool:
     """Check if two numpy arrays are equal, content-wise.
 
     Perform the following checks:
@@ -121,7 +117,7 @@ def arrays_equal(a: np.ndarray, b: np.ndarray,
     if a.shape != b.shape:
         return False
 
-    close: Union[np.ndarray, np.bool_] = np.zeros_like(a, dtype=bool)
+    close: np.ndarray | np.bool_ = np.zeros_like(a, dtype=bool)
     if rtol is not None and a.dtype in FLOATTYPES and b.dtype in FLOATTYPES:
         close = _are_close(a, b, rtol=rtol)
     equal = _are_equal(a, b)
@@ -129,8 +125,8 @@ def arrays_equal(a: np.ndarray, b: np.ndarray,
     return bool(np.all(equal | close | invalid))
 
 
-def array1d_to_meshgrid(arr: Union[List, np.ndarray],
-                        target_shape: Tuple[int, ...],
+def array1d_to_meshgrid(arr: list | np.ndarray,
+                        target_shape: tuple[int, ...],
                         copy: bool = True) -> np.ndarray:
     """
     reshape an array to a target shape.
@@ -209,7 +205,7 @@ def _find_switches(arr: np.ndarray,
 
 
 def find_direction_period(vals: np.ndarray, ignore_last: bool = False) \
-        -> Optional[float]:
+        -> float | None:
     """
     Find the period with which the values in an array change direction.
 
@@ -250,7 +246,7 @@ def find_direction_period(vals: np.ndarray, ignore_last: bool = False) \
 
 
 def guess_grid_from_sweep_direction(**axes: np.ndarray) \
-        -> Union[None, Tuple[List[str], Tuple[int, ...]]]:
+        -> None | tuple[list[str], tuple[int, ...]]:
     """
     Try to determine order and shape of a set of axes data
     (such as flattened meshgrid data).
@@ -265,9 +261,9 @@ def guess_grid_from_sweep_direction(**axes: np.ndarray) \
     :raises: `ValueError` for incorrect input
     """
     periods_list = []
-    sorting: List[float] = []
+    sorting: list[float] = []
     names_list = []
-    size: Optional[int] = None
+    size: int | None = None
 
     if len(axes) < 1:
         raise ValueError("Empty input.")
@@ -349,7 +345,7 @@ def guess_grid_from_sweep_direction(**axes: np.ndarray) \
     return names[::-1].tolist(), tuple(shape[::-1])
 
 
-def crop2d_rows_cols(arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def crop2d_rows_cols(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Get row and col idxs that are completely invalid in a 2d array.
 
@@ -367,7 +363,7 @@ def crop2d_rows_cols(arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return xs, ys
 
 
-def joint_crop2d_rows_cols(*arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def joint_crop2d_rows_cols(*arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Get idxs where full rows/cols are invalid in any of the input arrays.
     Uses ``crop2d_rows_cols`` for each, then joins indices.
@@ -410,7 +406,7 @@ def crop2d_from_xy(arr: np.ndarray, xs: np.ndarray,
 
 
 def crop2d(x: np.ndarray, y: np.ndarray, *arr: np.ndarray) \
-        -> Tuple[np.ndarray, ...]:
+        -> tuple[np.ndarray, ...]:
     """
     Remove invalid rows and columns from 2d data.
 
@@ -429,7 +425,7 @@ def crop2d(x: np.ndarray, y: np.ndarray, *arr: np.ndarray) \
 
 
 def interp_meshgrid_2d(xx: np.ndarray,
-                       yy: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+                       yy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Try to find missing vertices in a 2d meshgrid,
     where xx and yy are the x and y coordinates of each point.

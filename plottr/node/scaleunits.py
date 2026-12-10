@@ -1,5 +1,4 @@
 from enum import Enum, unique
-from typing import Dict, Optional
 
 from qcodes.plotting import find_scale_and_prefix
 
@@ -24,7 +23,7 @@ class ScaleUnitOptionWidget(QtWidgets.QWidget):
 
     unit_scale_selected = Signal(ScaleUnitsOption)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self.buttons = {
@@ -60,7 +59,7 @@ class ScaleUnitOptionWidget(QtWidgets.QWidget):
 class ScaleUnitsWidget(NodeWidget):
     """Node widget for :class:`ScaleUnits`."""
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         super().__init__(node=node, embedWidgetClass=ScaleUnitOptionWidget)
         assert self.widget is not None
         self.widget.unit_scale_selected.connect(
@@ -115,7 +114,7 @@ class ScaleUnits(Node):
     def scale_unit_option(self, value: ScaleUnitsOption) -> None:
         self._scale_unit_option = value
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Optional[DataDictBase]]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, DataDictBase | None] | None:
         if super().process(dataIn=dataIn) is None:
             return None
         assert dataIn is not None
@@ -130,4 +129,4 @@ class ScaleUnits(Node):
                 data_item["unit"] = prefix + data_item["unit"]
                 data_item['values'] = data_item['values'] * 10**(-selected_scale)
 
-        return dict(dataOut=data)
+        return {'dataOut': data}

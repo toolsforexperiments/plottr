@@ -3,15 +3,16 @@ grid.py
 
 A node and widget for placing data onto a grid (or not).
 """
+from collections.abc import Sequence
 from enum import Enum, unique
+from typing import Any, TypedDict, cast
 
-from typing import Tuple, Dict, Any, List, Optional, Sequence, cast, TypedDict
-
-from plottr import Signal, Slot, QtWidgets
-from .node import Node, NodeWidget, updateOption, updateGuiFromNode
-from ..data import datadict as dd
-from ..data.datadict import DataDict, MeshgridDataDict, DataDictBase, GriddingError
+from plottr import QtWidgets, Signal, Slot
 from plottr.icons import get_gridIcon
+
+from ..data import datadict as dd
+from ..data.datadict import DataDict, DataDictBase, GriddingError, MeshgridDataDict
+from .node import Node, NodeWidget, updateGuiFromNode, updateOption
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -39,8 +40,8 @@ class _WidgetDict(TypedDict):
 
 #: Type for additional options when specifying the shape
 class SpecShapeType(TypedDict):
-    order: Tuple[str, ...]
-    shape: Tuple[int, ...]
+    order: tuple[str, ...]
+    shape: tuple[int, ...]
 
 class ShapeSpecificationWidget(QtWidgets.QWidget):
     """A widget that allows the user to specify a grid shape.
@@ -54,11 +55,11 @@ class ShapeSpecificationWidget(QtWidgets.QWidget):
     #: signal that is emitted when we want to communicate a new shape
     newShapeNotification = Signal(dict)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
-        self._axes: List[str] = []
-        self._widgets: Dict[int, _WidgetDict] = {}
+        self._axes: list[str] = []
+        self._widgets: dict[int, _WidgetDict] = {}
         self._processChanges = True
 
         layout = QtWidgets.QFormLayout()
@@ -91,7 +92,7 @@ class ShapeSpecificationWidget(QtWidgets.QWidget):
             lambda x: self._processAxisChange(idx, x)
         )
 
-    def setAxes(self, axes: List[str]) -> None:
+    def setAxes(self, axes: list[str]) -> None:
         """Specify a set of axis dimensions
 
         If the axes do not match the previous ones, delete all
@@ -110,16 +111,16 @@ class ShapeSpecificationWidget(QtWidgets.QWidget):
             for i, ax in enumerate(axes):
                 self._addAxis(i, ax)
 
-    def _unusedAxes(self) -> List[str]:
+    def _unusedAxes(self) -> list[str]:
         names = self._axes.copy()
-        for k, v in self._widgets.items():
+        for v in self._widgets.values():
             ax = v['name'].currentText()
             if ax in names:
                 del names[names.index(ax)]
         return names
 
     def _axisIndexFromName(self, name: str,
-                           excludeIdxs: Sequence[int] = ()) -> Optional[int]:
+                           excludeIdxs: Sequence[int] = ()) -> int | None:
         for k, v in self._widgets.items():
             if k not in excludeIdxs and v['name'].currentText() == name:
                 return k
@@ -161,14 +162,14 @@ class ShapeSpecificationWidget(QtWidgets.QWidget):
         """
         order = []
         shape = []
-        for k, v in self._widgets.items():
+        for v in self._widgets.values():
             order.append(v['name'].currentText())
             shape.append(v['shape'].value())
 
         return {'order': tuple(order), 'shape': tuple(shape)}
 
     def enableEditing(self, enable: bool) -> None:
-        for ax, widgets in self._widgets.items():
+        for widgets in self._widgets.values():
             widgets['name'].setEnabled(enable)
             widgets['shape'].setEnabled(enable)
         self.confirm.setEnabled(enable)
@@ -179,7 +180,7 @@ class GridOptionWidget(QtWidgets.QWidget):
 
     optionSelected = Signal(object)
 
-    def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
 
         self._emitUpdate = True
@@ -223,7 +224,7 @@ class GridOptionWidget(QtWidgets.QWidget):
         self.buttons[GridOption.noGrid].setChecked(True)
         self.enableShapeEdit(False)
 
-    def getGrid(self) -> Tuple[GridOption, Optional[SpecShapeType]]:
+    def getGrid(self) -> tuple[GridOption, SpecShapeType | None]:
         """Get grid option from the current widget selections
 
         :returns: the grid specification, and the options that go with it.
@@ -235,14 +236,14 @@ class GridOptionWidget(QtWidgets.QWidget):
         # the group is exclusive and a button is checked on construction
         assert activeBtn is not None
         activeId = self.btnGroup.id(activeBtn)
-        opts: Optional[SpecShapeType] = None
+        opts: SpecShapeType | None = None
 
         if GridOption(activeId) == GridOption.specifyShape:
             opts = self.shapeSpec.getShape()
 
         return GridOption(activeId), opts
 
-    def setGrid(self, grid: Tuple[GridOption, Dict[str, Any]]) -> None:
+    def setGrid(self, grid: tuple[GridOption, dict[str, Any]]) -> None:
         """Set the grid specification in the UI.
 
         :param grid: Tuple of the :class:`GridOption` and additional options.
@@ -254,7 +255,7 @@ class GridOptionWidget(QtWidgets.QWidget):
         # to avoid recursive calls
         self._emitUpdate = False
 
-        method, opts = grid
+        method, _opts = grid
         for k, btn in self.buttons.items():
             if k == method:
                 btn.setChecked(True)
@@ -286,10 +287,10 @@ class GridOptionWidget(QtWidgets.QWidget):
     def shapeSpecified(self) -> None:
         self.signalGridOption(self.getGrid())
 
-    def signalGridOption(self, grid: Tuple[GridOption, Optional[SpecShapeType]]) -> None:
+    def signalGridOption(self, grid: tuple[GridOption, SpecShapeType | None]) -> None:
         self.optionSelected.emit(grid)
 
-    def setAxes(self, axes: List[str]) -> None:
+    def setAxes(self, axes: list[str]) -> None:
         """Set the available axis dimensions."""
         self.shapeSpec.setAxes(axes)
         if self.getGrid()[0] == GridOption.specifyShape:
@@ -309,7 +310,7 @@ class GridOptionWidget(QtWidgets.QWidget):
 class DataGridderNodeWidget(NodeWidget):
     """Node widget for :class:`DataGridderNode`."""
 
-    def __init__(self, node: Optional[Node] = None):
+    def __init__(self, node: Node | None = None):
         self.icon = get_gridIcon()
         super().__init__(embedWidgetClass=GridOptionWidget)
 
@@ -324,21 +325,21 @@ class DataGridderNodeWidget(NodeWidget):
             lambda x: self.signalOption('grid')
         )
 
-    def getGrid(self) -> Tuple[GridOption, Dict[str, Any]]:
+    def getGrid(self) -> tuple[GridOption, dict[str, Any]]:
         assert self.widget is not None
         return self.widget.getGrid()
 
-    def setGrid(self, grid: Tuple[GridOption, Dict[str, Any]]) -> None:
+    def setGrid(self, grid: tuple[GridOption, dict[str, Any]]) -> None:
         assert self.widget is not None
         self.widget.setGrid(grid)
 
     @updateGuiFromNode
-    def setAxes(self, axes: List[str]) -> None:
+    def setAxes(self, axes: list[str]) -> None:
         assert self.widget is not None
         self.widget.setAxes(axes)
 
     @updateGuiFromNode
-    def setShape(self, shape: Dict[str, Tuple[int, ...]]) -> None:
+    def setShape(self, shape: dict[str, tuple[int, ...]]) -> None:
         assert self.widget is not None
         self.widget.setShape(shape)
 
@@ -360,7 +361,7 @@ class DataGridder(Node[DataGridderNodeWidget]):
 
     def __init__(self, name: str):
 
-        self._grid: Tuple[GridOption, Dict[str, Any]] = (GridOption.noGrid, {})
+        self._grid: tuple[GridOption, dict[str, Any]] = (GridOption.noGrid, {})
         self._shape = None
         self._invalid = False
 
@@ -369,7 +370,7 @@ class DataGridder(Node[DataGridderNodeWidget]):
     # Properties
 
     @property
-    def grid(self) -> Tuple[GridOption, Dict[str, Any]]:
+    def grid(self) -> tuple[GridOption, dict[str, Any]]:
         """Specification for how to grid the data. Consists of a main option
         and (optional) additional options.
 
@@ -422,22 +423,22 @@ class DataGridder(Node[DataGridderNodeWidget]):
 
     @grid.setter
     @updateOption('grid')
-    def grid(self, val: Tuple[GridOption, Optional[Dict[str, Any]]]) -> None:
+    def grid(self, val: tuple[GridOption, dict[str, Any] | None]) -> None:
         """set the grid option. does some elementary type checking, but should
         probably be refined a bit."""
 
         try:
             method, opts = val
         except TypeError:
-            raise ValueError(f"Invalid grid specification.")
+            raise ValueError("Invalid grid specification.")
 
         if method not in GridOption:
-            raise ValueError(f"Invalid grid method specification.")
+            raise ValueError("Invalid grid method specification.")
         if opts is None:
             opts = {}
 
         if not isinstance(opts, dict):
-            raise ValueError(f"Invalid grid options specification {opts}.")
+            raise ValueError(f"Invalid grid options specification {opts}.")  # noqa: TRY004 -- Preserve the public exception type.
 
         self._grid = method, opts
 
@@ -446,15 +447,12 @@ class DataGridder(Node[DataGridderNodeWidget]):
     def validateOptions(self, data: Any) -> bool:
         """Currently, does not perform checks beyond those of the parent class.
         """
-        if not super().validateOptions(data):
-            return False
-
-        return True
+        return super().validateOptions(data)
 
     def process(
             self,
-            dataIn: Optional[DataDictBase] = None
-    ) -> Optional[Dict[str, Optional[DataDictBase]]]:
+            dataIn: DataDictBase | None = None
+    ) -> dict[str, DataDictBase | None] | None:
         """Process the data."""
 
         # TODO: what would be nice is to change the correct inner axis order
@@ -473,7 +471,7 @@ class DataGridder(Node[DataGridderNodeWidget]):
         data = dataout.copy()
         self.axesList.emit(data.axes())
 
-        dout: Optional[DataDictBase] = None
+        dout: DataDictBase | None = None
         method, opts = self._grid
         order = opts.get('order', data.axes())
 
@@ -503,7 +501,7 @@ class DataGridder(Node[DataGridderNodeWidget]):
                                 )
                             dout = dd.datadict_to_meshgrid(data, copy=False)
                         else:
-                            raise err
+                            raise
             except GriddingError:
                 dout = data.expand()
                 self.node_logger.info("data could not be gridded. Falling back "
@@ -515,13 +513,9 @@ class DataGridder(Node[DataGridderNodeWidget]):
                 dout = dd.meshgrid_to_datadict(data)
             elif method is GridOption.guessShape:
                 dout = data
-            elif method is GridOption.specifyShape:
+            elif method is GridOption.specifyShape or method is GridOption.metadataShape:
                 self.node_logger.warning(
-                    f"Data is already on grid. Ignore shape.")
-                dout = data
-            elif method is GridOption.metadataShape:
-                self.node_logger.warning(
-                    f"Data is already on grid. Ignore shape.")
+                    "Data is already on grid. Ignore shape.")
                 dout = data
 
         else:
@@ -537,7 +531,7 @@ class DataGridder(Node[DataGridderNodeWidget]):
             self.shapeDetermined.emit({'order': order,
                                        'shape': dout.shape()})
 
-        return dict(dataOut=dout)
+        return {'dataOut': dout}
 
     # Setup UI
 

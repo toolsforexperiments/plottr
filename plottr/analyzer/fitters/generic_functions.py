@@ -1,4 +1,3 @@
-from typing import Tuple, Union, Dict
 
 import numpy as np
 
@@ -13,8 +12,8 @@ class Cosine(Fit):
         return A * np.cos(2 * np.pi * coordinates * f + phi) + of
 
     @staticmethod
-    def guess(coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
-                 data: np.ndarray) -> Dict[str, float]:
+    def guess(coordinates: tuple[np.ndarray, ...] | np.ndarray,
+                 data: np.ndarray) -> dict[str, float]:
         of = np.mean(data)
         A = (np.max(data) - np.min(data)) / 2.
 
@@ -28,7 +27,7 @@ class Cosine(Fit):
         f = fft_frq[idx]
         phi = np.angle(fft_val[idx])
 
-        return dict(A=A, of=of, f=f, phi=phi)
+        return {"A": A, "of": of, "f": f, "phi": phi}
 
 
 class Exponential(Fit):
@@ -38,6 +37,6 @@ class Exponential(Fit):
         return a * b ** coordinates
 
     @staticmethod
-    def guess(coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
-                 data: np.ndarray) -> Dict[str, float]:
-        return dict(a=1, b=2)
+    def guess(coordinates: tuple[np.ndarray, ...] | np.ndarray,
+                 data: np.ndarray) -> dict[str, float]:
+        return {"a": 1, "b": 2}

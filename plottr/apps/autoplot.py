@@ -2,13 +2,22 @@
 plottr/apps/autoplot.py : tools for simple automatic plotting.
 """
 
+import argparse
 import logging
 import os
 import time
-import argparse
-from typing import Union, Tuple, Optional, Type, List, Any, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from .. import QtCore, Flowchart, Signal, Slot, QtWidgets, QtGui, QAction, enableEventLoopGarbageCollection
+from .. import (
+    Flowchart,
+    QAction,
+    QtCore,
+    QtGui,
+    QtWidgets,
+    Signal,
+    Slot,
+    enableEventLoopGarbageCollection,
+)
 from ..data.datadict import DataDictBase
 from ..data.datadict_storage import DDH5Loader
 from ..data.qcodes_dataset import QCodesDSLoader
@@ -17,12 +26,12 @@ from ..gui.widgets import MonitorIntervalInput
 from ..node.data_selector import DataSelector
 from ..node.dim_reducer import XYSelector
 from ..node.filter.correct_offset import SubtractAverage
-from ..node.scaleunits import ScaleUnits
 from ..node.grid import DataGridder, GridOption
-from ..node.tools import linearFlowchart
-from ..node.node import Node
 from ..node.histogram import Histogrammer
-from ..plot import PlotNode, makeFlowchartWithPlot, PlotWidget
+from ..node.node import Node
+from ..node.scaleunits import ScaleUnits
+from ..node.tools import linearFlowchart
+from ..plot import PlotNode, PlotWidget, makeFlowchartWithPlot
 from ..plot.mpl.autoplot import AutoPlot as MPLAutoPlot
 from ..plot.pyqtgraph.autoplot import AutoPlot as PGAutoPlot
 from ..utils.misc import unwrap_optional
@@ -56,15 +65,15 @@ def _no_data_message(ds: 'DataSetProtocol') -> str:
         return f"{header} — dataset has started but does not contain data yet."
 
     # Check for missing exported data files
-    missing_files: List[str] = []
+    missing_files: list[str] = []
     try:
         ei = ds.export_info
         if ei is not None and hasattr(ei, 'export_paths'):
-            for _fmt, path in ei.export_paths.items():
+            for path in ei.export_paths.values():
                 if not os.path.exists(path):
                     missing_files.append(path)
     except Exception:
-        pass
+        LOGGER.debug("Could not inspect dataset export paths", exc_info=True)
 
     if missing_files:
         return f"{header} — data file(s) not found: " + ", ".join(missing_files)
@@ -72,9 +81,9 @@ def _no_data_message(ds: 'DataSetProtocol') -> str:
     return f"{header} — the dataset does not seem to have data to plot."
 
 
-def autoplot(inputData: Union[None, DataDictBase] = None,
-             plotWidgetClass: Optional[Type[PlotWidget]] = None) \
-        -> Tuple[Flowchart, 'AutoPlotMainWindow']:
+def autoplot(inputData: None | DataDictBase = None,
+             plotWidgetClass: type[PlotWidget] | None = None) \
+        -> tuple[Flowchart, 'AutoPlotMainWindow']:
     """
     Sets up a simple flowchart consisting of a data selector, gridder,
     an xy-axes selector, and creates a GUI together with an autoplot
@@ -83,17 +92,17 @@ def autoplot(inputData: Union[None, DataDictBase] = None,
     :returns: the flowchart object and the dialog widget
     """
 
-    nodes: List[Tuple[str, Type[Node]]] = [
+    nodes: list[tuple[str, type[Node]]] = [
         ('Data selection', DataSelector),
         ('Grid', DataGridder),
         ('Dimension assignment', XYSelector),
     ]
 
     widgetOptions = {
-        "Data selection": dict(visible=True,
-                               dockArea=QtCore.Qt.TopDockWidgetArea),
-        "Dimension assignment": dict(visible=True,
-                                     dockArea=QtCore.Qt.TopDockWidgetArea),
+        "Data selection": {'visible': True,
+                               'dockArea': QtCore.Qt.TopDockWidgetArea},
+        "Dimension assignment": {'visible': True,
+                                     'dockArea': QtCore.Qt.TopDockWidgetArea},
     }
 
     fc = makeFlowchartWithPlot(nodes)
@@ -117,7 +126,7 @@ class UpdateToolBar(QtWidgets.QToolBar):
     #: Signal emitted after each trigger interval
     trigger = Signal()
 
-    def __init__(self, name: str, parent: Optional[QtWidgets.QWidget] = None):
+    def __init__(self, name: str, parent: QtWidgets.QWidget | None = None):
         super().__init__(name, parent)
 
         self.monitorInput = MonitorIntervalInput()
@@ -162,18 +171,18 @@ class UpdateToolBar(QtWidgets.QToolBar):
 class AutoPlotMainWindow(PlotWindow):
 
     def __init__(self, fc: Flowchart,
-                 parent: Optional[QtWidgets.QMainWindow] = None,
+                 parent: QtWidgets.QMainWindow | None = None,
                  monitor: bool = False,
-                 monitorInterval: Union[float, None] = None,
-                 loaderName: Optional[str] = None,
-                 plotWidgetClass: Optional[Type[PlotWidget]] = None,
+                 monitorInterval: float | None = None,
+                 loaderName: str | None = None,
+                 plotWidgetClass: type[PlotWidget] | None = None,
                  **kwargs: Any):
 
         super().__init__(parent, fc=fc, plotWidgetClass=plotWidgetClass,
                          **kwargs)
 
         self.fc = fc
-        self.loaderNode: Optional[Node] = None
+        self.loaderNode: Node | None = None
         if loaderName is not None:
             self.loaderNode = fc.nodes()[loaderName]
 
@@ -182,8 +191,8 @@ class AutoPlotMainWindow(PlotWindow):
         self._initialized = False
 
         # Warning/info banner shown above the plot area (e.g. missing data)
-        self._warningBanner: Optional[QtWidgets.QLabel] = None
-        self._warningWrapper: Optional[QtWidgets.QWidget] = None
+        self._warningBanner: QtWidgets.QLabel | None = None
+        self._warningWrapper: QtWidgets.QWidget | None = None
 
         windowTitle = "Plottr | Autoplot"
         self.setWindowTitle(windowTitle)
@@ -204,7 +213,7 @@ class AutoPlotMainWindow(PlotWindow):
 
         # add monitor if needed
         if monitor:
-            self.monitorToolBar: Optional[UpdateToolBar] = UpdateToolBar('Monitor data')
+            self.monitorToolBar: UpdateToolBar | None = UpdateToolBar('Monitor data')
             self.addToolBar(self.monitorToolBar)
             self.monitorToolBar.trigger.connect(self.refreshData)
             if monitorInterval is not None:
@@ -318,7 +327,7 @@ class AutoPlotMainWindow(PlotWindow):
             selected = selected[:1]
 
         axes = data.axes(selected)
-        drs = dict()
+        drs = {}
         if len(axes) >= 2:
             drs = {axes[-1]: 'x-axis', axes[-2]: 'y-axis'}
         if len(axes) == 1:
@@ -332,8 +341,8 @@ class AutoPlotMainWindow(PlotWindow):
         #   like this can result in many types of errors.
         #   a better approach would be to inspect the data better and make sure
         #   we can set defaults reliably.
-        except:
-            pass
+        except Exception:
+            LOGGER.warning("Could not apply automatic plot defaults", exc_info=True)
         unwrap_optional(self.plotWidget).update()
 
 
@@ -347,8 +356,8 @@ class QCAutoPlotMainWindow(AutoPlotMainWindow):
     """
 
     def __init__(self, fc: Flowchart,
-                 parent: Optional[QtWidgets.QMainWindow] = None,
-                 pathAndId: Optional[Tuple[str, int]] = None, **kw: Any):
+                 parent: QtWidgets.QMainWindow | None = None,
+                 pathAndId: tuple[str, int] | None = None, **kw: Any):
 
         super().__init__(fc, parent, **kw)
 
@@ -387,9 +396,9 @@ class QCAutoPlotMainWindow(AutoPlotMainWindow):
 
 
 def autoplotQcodesDataset(log: bool = False,
-                          pathAndId: Union[Tuple[str, int], None] = None,
-                          plotWidgetClass: Optional[Type[PlotWidget]] = None) \
-        -> Tuple[Flowchart, QCAutoPlotMainWindow]:
+                          pathAndId: tuple[str, int] | None = None,
+                          plotWidgetClass: type[PlotWidget] | None = None) \
+        -> tuple[Flowchart, QCAutoPlotMainWindow]:
     """
     Sets up a simple flowchart consisting of a data selector,
     an xy-axes selector, and creates a GUI together with an autoplot
@@ -409,10 +418,10 @@ def autoplotQcodesDataset(log: bool = False,
     )
 
     widgetOptions = {
-        "Data selection": dict(visible=True,
-                               dockArea=QtCore.Qt.TopDockWidgetArea),
-        "Dimension assignment": dict(visible=True,
-                                     dockArea=QtCore.Qt.TopDockWidgetArea),
+        "Data selection": {'visible': True,
+                               'dockArea': QtCore.Qt.TopDockWidgetArea},
+        "Dimension assignment": {'visible': True,
+                                     'dockArea': QtCore.Qt.TopDockWidgetArea},
     }
 
     win = QCAutoPlotMainWindow(fc, pathAndId=pathAndId,
@@ -427,8 +436,8 @@ def autoplotQcodesDataset(log: bool = False,
 
 def autoplotDDH5(filepath: str = '',
                  groupname: str = 'data',
-                 plotWidgetClass: Optional[Type[PlotWidget]] = None) \
-        -> Tuple[Flowchart, AutoPlotMainWindow]:
+                 plotWidgetClass: type[PlotWidget] | None = None) \
+        -> tuple[Flowchart, AutoPlotMainWindow]:
 
     fc = linearFlowchart(
         ('Data loader', DDH5Loader),
@@ -440,12 +449,12 @@ def autoplotDDH5(filepath: str = '',
     )
 
     widgetOptions = {
-        "Data selection": dict(visible=True,
-                               dockArea=QtCore.Qt.TopDockWidgetArea),
-        "Histogram": dict(visible=False,
-                          dockArea=QtCore.Qt.TopDockWidgetArea),
-        "Dimension assignment": dict(visible=True,
-                                     dockArea=QtCore.Qt.TopDockWidgetArea),
+        "Data selection": {'visible': True,
+                               'dockArea': QtCore.Qt.TopDockWidgetArea},
+        "Histogram": {'visible': False,
+                          'dockArea': QtCore.Qt.TopDockWidgetArea},
+        "Dimension assignment": {'visible': True,
+                                     'dockArea': QtCore.Qt.TopDockWidgetArea},
     }
 
     win = AutoPlotMainWindow(fc, loaderName='Data loader',
@@ -462,7 +471,7 @@ def autoplotDDH5(filepath: str = '',
     return fc, win
 
 
-def autoplotDDH5App(*args: Any) -> Tuple[Flowchart, AutoPlotMainWindow]:
+def autoplotDDH5App(*args: Any) -> tuple[Flowchart, AutoPlotMainWindow]:
     filepath = args[0][0]
     groupname = args[0][1]
     if len(args[0]) > 2 and args[0][2] == "matplotlib":
@@ -476,7 +485,7 @@ def autoplotDDH5App(*args: Any) -> Tuple[Flowchart, AutoPlotMainWindow]:
 def main(f: str, g: str) -> int:
     app = QtWidgets.QApplication([])
     enableEventLoopGarbageCollection(app)
-    fc, win = autoplotDDH5(f, g)
+    _fc, _win = autoplotDDH5(f, g)
 
     return app.exec()
 

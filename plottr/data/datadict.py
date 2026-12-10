@@ -3,17 +3,18 @@ datadict.py :
 
 Data classes we use throughout the plottr package, and tools to work on them.
 """
-import warnings
 import copy as cp
-import re
 import logging
-import pandas as pd
-import numpy as np
+import re
+import warnings
+from collections.abc import Iterator, Sequence
 from functools import reduce
-from typing import List, Tuple, Dict, Sequence, Union, Any, Iterator, Optional, TypeVar
+from typing import Any, Self, TypeVar
 
-from plottr.utils import num, misc
+import numpy as np
+import pandas as pd
 
+from plottr.utils import misc, num
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -33,10 +34,7 @@ def is_meta_key(key: str) -> bool:
     :param key: The ``key`` we are checking.
     :return: ``True`` if it is, ``False`` if it isn't.
     """
-    if key[:2] == '__' and key[-2:] == '__':
-        return True
-    else:
-        return False
+    return bool(key[:2] == '__' and key[-2:] == '__')
 
 
 def meta_key_to_name(key: str) -> str:
@@ -118,8 +116,8 @@ class DataDictBase(dict):
         return meta_name_to_key(name)
 
     @staticmethod
-    def _copy_field(field: Dict[str, Any], copy_values: bool = True,
-                    empty_values: bool = False) -> Dict[str, Any]:
+    def _copy_field(field: dict[str, Any], copy_values: bool = True,
+                    empty_values: bool = False) -> dict[str, Any]:
         """Create a copy of a data field dict with targeted copy semantics.
 
         Always creates a new dict and a new 'axes' list (mutation-safe).
@@ -129,16 +127,14 @@ class DataDictBase(dict):
         Meta keys (``__name__``) are deep-copied (may be mutable).
         All other keys are deep-copied for safety.
         """
-        new_field: Dict[str, Any] = {}
+        new_field: dict[str, Any] = {}
         for fk, fv in field.items():
             if fk == 'values':
                 if empty_values:
                     new_field[fk] = []
                 elif copy_values:
                     # use numpy-optimized copy for arrays
-                    if isinstance(fv, (np.ndarray, np.ma.core.MaskedArray)):
-                        new_field[fk] = fv.copy()
-                    elif isinstance(fv, list):
+                    if isinstance(fv, (np.ndarray, np.ma.core.MaskedArray, list)):
                         new_field[fk] = fv.copy()
                     else:
                         new_field[fk] = cp.deepcopy(fv)
@@ -155,7 +151,7 @@ class DataDictBase(dict):
         return new_field
 
     @staticmethod
-    def to_records(**data: Any) -> Dict[str, np.ndarray]:
+    def to_records(**data: Any) -> dict[str, np.ndarray]:
         """Convert data to records that can be added to the ``DataDict``.
         All data is converted to np.array, and reshaped such that the first dimension of all resulting
         arrays have the same length (chosen to be the smallest possible number
@@ -167,7 +163,7 @@ class DataDictBase(dict):
         :param data: keyword arguments for each data field followed by data.
         :returns: Dictionary with properly shaped data.
         """
-        records: Dict[str, np.ndarray] = {}
+        records: dict[str, np.ndarray] = {}
 
         seqtypes = (np.ndarray, tuple, list)
         nantypes = (type(None), )
@@ -190,7 +186,7 @@ class DataDictBase(dict):
                 if n in commons:
                     continue
                 is_common = True
-                for kk, vv in possible_nrecords.items():
+                for vv in possible_nrecords.values():
                     if n not in vv:
                         is_common = False
                 if is_common:
@@ -205,7 +201,7 @@ class DataDictBase(dict):
                 records[k] = v.reshape(newshp)
         return records
 
-    def data_items(self) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    def data_items(self) -> Iterator[tuple[str, dict[str, Any]]]:
         """
         Generator for data field items.
 
@@ -217,8 +213,8 @@ class DataDictBase(dict):
             if not self._is_meta_key(k):
                 yield k, v
 
-    def meta_items(self, data: Union[str, None] = None,
-                   clean_keys: bool = True) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    def meta_items(self, data: str | None = None,
+                   clean_keys: bool = True) -> Iterator[tuple[str, dict[str, Any]]]:
         """
         Generator for meta items.
 
@@ -272,12 +268,12 @@ class DataDictBase(dict):
         if k in self:
             return True
         else:
-            for key, field_dict in self.data_items():
+            for _, field_dict in self.data_items():
                 if k in field_dict:
                     return True
             return False
 
-    def meta_val(self, key: str, data: Union[str, None] = None) -> Any:
+    def meta_val(self, key: str, data: str | None = None) -> Any:
         """
         Return the value of meta field ``key`` (given without underscore).
 
@@ -291,7 +287,7 @@ class DataDictBase(dict):
         else:
             return self[data][k]
 
-    def add_meta(self, key: str, value: Any, data: Union[str, None] = None) -> None:
+    def add_meta(self, key: str, value: Any, data: str | None = None) -> None:
         """
         Add meta info to the dataset.
 
@@ -311,7 +307,7 @@ class DataDictBase(dict):
 
     set_meta = add_meta
 
-    def delete_meta(self, key: str, data: Union[str, None] = None) -> None:
+    def delete_meta(self, key: str, data: str | None = None) -> None:
         """
         Deletes specific meta data.
 
@@ -326,7 +322,7 @@ class DataDictBase(dict):
         else:
             del self[data][key]
 
-    def clear_meta(self, data: Union[str, None] = None) -> None:
+    def clear_meta(self, data: str | None = None) -> None:
         """
         Deletes all meta data.
 
@@ -349,8 +345,8 @@ class DataDictBase(dict):
             for m in data_meta_list:
                 self.delete_meta(m, data)
 
-    def extract(self: T, data: List[str], include_meta: bool = True,
-                copy: bool = True, sanitize: bool = True) -> T:
+    def extract(self, data: list[str], include_meta: bool = True,
+                copy: bool = True, sanitize: bool = True) -> Self:
         """
         Extract data from a dataset.
 
@@ -433,10 +429,10 @@ class DataDictBase(dict):
 
         return True
 
-    def structure(self: T, add_shape: bool = False,
+    def structure(self, add_shape: bool = False,
                   include_meta: bool = True,
                   same_type: bool = False,
-                  remove_data: Optional[List[str]] = None) -> Optional[T]:
+                  remove_data: list[str] | None = None) -> Self | None:
         """
         Get the structure of the DataDict.
 
@@ -468,9 +464,9 @@ class DataDictBase(dict):
                 remove_data=remove_data)
         return None
 
-    def _build_structure(self: T, include_meta: bool = True,
+    def _build_structure(self, include_meta: bool = True,
                          same_type: bool = False,
-                         remove_data: Optional[List[str]] = None) -> T:
+                         remove_data: list[str] | None = None) -> Self:
         """Build a structure-only copy. Caller must ensure data is validated."""
         if remove_data is None:
             remove_data = []
@@ -497,7 +493,7 @@ class DataDictBase(dict):
         return s
     
 
-    def nbytes(self, name: Optional[str]=None) -> Optional[int]:
+    def nbytes(self, name: str | None=None) -> int | None:
         """Get the size of data.
         
         :param name: Name of the data field. if none, return size of 
@@ -514,7 +510,7 @@ class DataDictBase(dict):
         return None
 
 
-    def label(self, name: str) -> Optional[str]:
+    def label(self, name: str) -> str | None:
         """
         Get the label for a data field. If no label is present returns the
         name of the data field as the label. If a unit is present, it will
@@ -524,7 +520,7 @@ class DataDictBase(dict):
         :return: Labelled name.
         """
         if name not in self:
-            raise ValueError("No field '{}' present.".format(name))
+            raise ValueError(f"No field '{name}' present.")
 
         field = self[name]
         n = field.get('label', '') or name
@@ -533,7 +529,7 @@ class DataDictBase(dict):
 
         unit = field.get('unit', '')
         if unit:
-            n += ' ({})'.format(unit)
+            n += f' ({unit})'
 
         return n
 
@@ -554,7 +550,7 @@ class DataDictBase(dict):
                     return False
         return True
 
-    def axes(self, data: Union[Sequence[str], str, None] = None) -> List[str]:
+    def axes(self, data: Sequence[str] | str | None = None) -> list[str]:
         """
         Return a list of axes.
 
@@ -583,7 +579,7 @@ class DataDictBase(dict):
 
         return lst
 
-    def dependents(self) -> List[str]:
+    def dependents(self) -> list[str]:
         """
         Get all dependents in the dataset.
 
@@ -595,7 +591,7 @@ class DataDictBase(dict):
                 ret.append(n)
         return ret
 
-    def shapes(self) -> Dict[str, Tuple[int, ...]]:
+    def shapes(self) -> dict[str, tuple[int, ...]]:
         """
         Get the shapes of all data fields.
 
@@ -635,13 +631,11 @@ class DataDictBase(dict):
             if 'axes' in v:
                 for na in v['axes']:
                     if na not in self:
-                        msg += " * '{}' has axis '{}', but no field " \
-                               "with name '{}' registered.\n".format(
-                            n, na, na)
+                        msg += f" * '{n}' has axis '{na}', but no field " \
+                               f"with name '{na}' registered.\n"
                     elif na not in self.axes():
-                        msg += " * '{}' has axis '{}', but no independent " \
-                               "with name '{}' registered.\n".format(
-                            n, na, na)
+                        msg += f" * '{n}' has axis '{na}', but no independent " \
+                               f"with name '{na}' registered.\n"
             else:
                 v['axes'] = []
 
@@ -661,7 +655,7 @@ class DataDictBase(dict):
 
         return True
 
-    def remove_unused_axes(self: T) -> T:
+    def remove_unused_axes(self) -> Self:
         """
         Removes axes not associated with dependents.
 
@@ -686,7 +680,7 @@ class DataDictBase(dict):
 
         return self
 
-    def sanitize(self: T) -> T:
+    def sanitize(self) -> Self:
         """
         Clean-up tasks:
             * Removes unused axes.
@@ -698,7 +692,7 @@ class DataDictBase(dict):
     # axes order tools
 
     def reorder_axes_indices(self, name: str,
-                             **pos: int) -> Tuple[Tuple[int, ...], List[str]]:
+                             **pos: int) -> tuple[tuple[int, ...], list[str]]:
         """
         Get the indices that can reorder axes in a given way.
 
@@ -713,8 +707,8 @@ class DataDictBase(dict):
         order = misc.reorder_indices_from_new_positions(axlist, **pos)
         return order, [axlist[i] for i in order]
 
-    def reorder_axes(self: T, data_names: Union[str, Sequence[str], None] = None,
-                     **pos: int) -> T:
+    def reorder_axes(self, data_names: str | Sequence[str] | None = None,
+                     **pos: int) -> Self:
         """
         Reorder data axes.
 
@@ -731,13 +725,13 @@ class DataDictBase(dict):
             data_names = [data_names]
 
         for n in data_names:
-            neworder, newaxes = self.reorder_axes_indices(n, **pos)
+            _neworder, newaxes = self.reorder_axes_indices(n, **pos)
             self[n]['axes'] = newaxes
 
         self.validate()
         return self
 
-    def copy(self: T, deep: bool = True) -> T:
+    def copy(self, deep: bool = True) -> Self:
         """
         Make a copy of the dataset.
 
@@ -758,7 +752,7 @@ class DataDictBase(dict):
 
         return ret
 
-    def astype(self: T, dtype: np.dtype) -> T:
+    def astype(self, dtype: np.dtype) -> Self:
         """
         Convert all data values to given dtype.
 
@@ -773,7 +767,7 @@ class DataDictBase(dict):
 
         return self
 
-    def mask_invalid(self: T) -> T:
+    def mask_invalid(self) -> Self:
         """
         Mask all invalid data in all values.
         :return: Copy of the dataset with invalid entries (nan/None) masked.
@@ -796,30 +790,30 @@ class DataDictBase(dict):
         def __init__(self, parent: "DataDictBase") -> None:
             self._parent = parent
 
-        def __getattribute__(self, __name: str) -> Any:
+        def __getattribute__(self, name: str, /) -> Any:
             # this try/except block helps avoiding pickling/unpickling issues.
             try:
-                parent = super(DataDictBase._DataAccess, self).__getattribute__('_parent')
+                parent = super().__getattribute__('_parent')
             except AttributeError:
                 parent = None
 
-            if parent is not None and __name in [k for k, _ in parent.data_items()]:
-                return parent.data_vals(__name)
+            if parent is not None and name in [k for k, _ in parent.data_items()]:
+                return parent.data_vals(name)
             else:
-                return super(DataDictBase._DataAccess, self).__getattribute__(__name)
+                return super().__getattribute__(name)
 
-        def __setattr__(self, __name: str, __value: Any) -> None:
+        def __setattr__(self, name: str, value: Any, /) -> None:
             # this check: make sure that we can set the parent correctly in the
             # constructor.
             if hasattr(self, '_parent'):
-                if __name in [k for k, _ in self._parent.data_items()]:
-                    self._parent[__name]['values'] = __value
+                if name in [k for k, _ in self._parent.data_items()]:
+                    self._parent[name]['values'] = value
                 
                 # still allow setting random things, essentially.
                 else:
-                    super(DataDictBase._DataAccess, self).__setattr__(__name, __value)
+                    super().__setattr__(name, value)
             else:
-                super(DataDictBase._DataAccess, self).__setattr__(__name, __value)
+                super().__setattr__(name, value)
 
     def _update_data_access(self) -> None:
         for d, i in self.data_items():
@@ -855,8 +849,6 @@ class DataDict(DataDictBase):
         s = self._build_structure()
         if DataDictBase.same_structure(self, newdata):
             for k, v in self.data_items():
-                val0 = self[k]['values']
-                val1 = newdata[k]['values']
                 s[k]['values'] = np.append(
                     self[k]['values'],
                     newdata[k]['values'],
@@ -922,7 +914,7 @@ class DataDict(DataDictBase):
 
     # shape information and expansion
 
-    def nrecords(self) -> Optional[int]:
+    def nrecords(self) -> int | None:
         """
         Gets the number of records in the dataset.
 
@@ -933,7 +925,7 @@ class DataDict(DataDictBase):
             return len(v['values'])
         return None
 
-    def _inner_shapes(self) -> Dict[str, Tuple[int, ...]]:
+    def _inner_shapes(self) -> dict[str, tuple[int, ...]]:
         shapes = self.shapes()
         return {k: v[1:] for k, v in shapes.items()}
 
@@ -944,10 +936,7 @@ class DataDict(DataDictBase):
         :return: ``True`` if expanded. ``False`` if not.
         """
         ishp = self._inner_shapes()
-        if set(ishp.values()) == {tuple()}:
-            return True
-        else:
-            return False
+        return set(ishp.values()) == {()}
 
     def is_expandable(self) -> bool:
         """
@@ -962,12 +951,7 @@ class DataDict(DataDictBase):
         :return: ``True`` if expandable. ``False`` otherwise.
         """
         shp = self._inner_shapes()
-        if len(set(shp.values())) == 1:
-            return True
-        elif len(set(shp.values())) == 2 and tuple() in set(shp.values()):
-            return True
-        else:
-            return False
+        return bool(len(set(shp.values())) == 1 or len(set(shp.values())) == 2 and () in set(shp.values()))
 
     def expand(self) -> 'DataDict':
         """
@@ -1111,7 +1095,7 @@ class MeshgridDataDict(DataDictBase):
     It enforces that all dependents have the same axes and all shapes need to be identical.
     """
 
-    def shape(self) -> Union[None, Tuple[int, ...]]:
+    def shape(self) -> None | tuple[int, ...]:
         """
         Return the shape of the meshgrid.
 
@@ -1144,7 +1128,7 @@ class MeshgridDataDict(DataDictBase):
                 axes = self.axes(d)
             else:
                 if axes != self.axes(d):
-                    msg += f" * All dependents must have the same axes, but "
+                    msg += " * All dependents must have the same axes, but "
                     msg += f"{d} has {self.axes(d)} and {axessrc} has {axes}\n"
 
         shp = None
@@ -1217,7 +1201,7 @@ class MeshgridDataDict(DataDictBase):
 
         return True
 
-    def reorder_axes(self, data_names: Union[str, Sequence[str], None] = None,
+    def reorder_axes(self, data_names: str | Sequence[str] | None = None,
                      **pos: int) -> 'MeshgridDataDict':
         """
         Reorder the axes for all data.
@@ -1263,7 +1247,7 @@ class MeshgridDataDict(DataDictBase):
         """
         return _mesh_mean(self, axis)
     
-    def slice(self, **kwargs: Dict[str, Union[slice, int]]) -> 'MeshgridDataDict':
+    def slice(self, **kwargs: dict[str, slice | int]) -> 'MeshgridDataDict':
         """Return a N-d slice of the data.
 
         :param kwargs: slicing information in the format ``axis: spec``, where
@@ -1297,7 +1281,7 @@ def _mesh_mean(data: MeshgridDataDict, ax: str) -> MeshgridDataDict:
     return new_data
 
 
-def _mesh_slice(data: MeshgridDataDict, **kwargs: Dict[str, Union[slice, int]]) -> MeshgridDataDict:
+def _mesh_slice(data: MeshgridDataDict, **kwargs: dict[str, slice | int]) -> MeshgridDataDict:
     """Return a N-d slice of the data.
     
     :param data: input data
@@ -1306,7 +1290,7 @@ def _mesh_slice(data: MeshgridDataDict, **kwargs: Dict[str, Union[slice, int]]) 
         notation).
     :return: sliced data
     """
-    slices: List[Any] = [np.s_[::] for a in data.axes()]
+    slices: list[Any] = [np.s_[::] for a in data.axes()]
     for ax, val in kwargs.items():
         i = data.axes().index(ax)
         slices[i] = val
@@ -1322,7 +1306,7 @@ def _mesh_slice(data: MeshgridDataDict, **kwargs: Dict[str, Union[slice, int]]) 
 # Tools for converting between different data types
 
 def guess_shape_from_datadict(data: DataDict) -> \
-        Dict[str, Union[None, Tuple[List[str], Tuple[int, ...]]]]:
+        dict[str, None | tuple[list[str], tuple[int, ...]]]:
     """
     Try to guess the shape of the datadict dependents from the axes values.
 
@@ -1334,7 +1318,7 @@ def guess_shape_from_datadict(data: DataDict) -> \
     shapes = {}
     for d in data.dependents():
         axnames = data.axes(d)
-        axes: Dict[str, np.ndarray] = {}
+        axes: dict[str, np.ndarray] = {}
         for a in axnames:
             axdata = data.data_vals(a)
             axes[a] = axdata
@@ -1344,8 +1328,8 @@ def guess_shape_from_datadict(data: DataDict) -> \
 
 
 def datadict_to_meshgrid(data: DataDict,
-                         target_shape: Union[Tuple[int, ...], None] = None,
-                         inner_axis_order: Union[None, Sequence[str]] = None,
+                         target_shape: tuple[int, ...] | None = None,
+                         inner_axis_order: None | Sequence[str] = None,
                          use_existing_shape: bool = False,
                          copy: bool = True) \
         -> MeshgridDataDict:
@@ -1386,16 +1370,16 @@ def datadict_to_meshgrid(data: DataDict,
     if not use_existing_shape and data.is_expandable():
         data = data.expand()
     elif use_existing_shape:
-        target_shape = list(data.shapes().values())[0]
+        target_shape = next(iter(data.shapes().values()))
 
     # guess what the shape likely is.
     if target_shape is None:
         shp_specs = guess_shape_from_datadict(data)
-        shps = set(order_shape[1] if order_shape is not None
-                   else None for order_shape in shp_specs.values())
+        shps = {order_shape[1] if order_shape is not None
+                   else None for order_shape in shp_specs.values()}
         if len(shps) > 1:
             raise GriddingError('Cannot determine unique shape for all data.')
-        ret = list(shp_specs.values())[0]
+        ret = next(iter(shp_specs.values()))
         if ret is None:
             raise GriddingError('Shape could not be inferred.')
         # the guess-function returns both axis order as well as shape.
@@ -1463,7 +1447,7 @@ def _find_replacement_name(ddict: DataDictBase, name: str) -> str:
         return newname
 
 
-def combine_datadicts(*dicts: DataDict) -> Union[DataDictBase, DataDict]:
+def combine_datadicts(*dicts: DataDict) -> DataDictBase | DataDict:
     """
     Try to make one datadict out of multiple.
 
@@ -1482,8 +1466,8 @@ def combine_datadicts(*dicts: DataDict) -> Union[DataDictBase, DataDict]:
     #   axes in the return can be separated even if they match (caused
     #   by earlier mismatches)
 
-    ret: Union[DataDictBase, None] = None
-    rettype: Union[type[DataDictBase], None] = None
+    ret: DataDictBase | None = None
+    rettype: type[DataDictBase] | None = None
 
 
     for d in dicts:
@@ -1590,15 +1574,15 @@ def datastructure_from_string(description: str) -> DataDict:
         data_fields.append(description[slice(*match.span())])
         description = description[match.span()[1]:]
 
-    dd: Dict[str, Any] = dict()
+    dd: dict[str, Any] = {}
 
-    def analyze_field(df: str) -> Tuple[str, Optional[str], Optional[List[str]]]:
-        has_unit = True if '[' in df and ']' in df else False
-        has_dependencies = True if '(' in df and ')' in df else False
+    def analyze_field(df: str) -> tuple[str, str | None, list[str] | None]:
+        has_unit = bool('[' in df and ']' in df)
+        has_dependencies = bool('(' in df and ')' in df)
 
         name: str = ""
-        unit: Optional[str] = None
-        axes: Optional[List[str]] = None
+        unit: str | None = None
+        axes: list[str] | None = None
 
         if has_unit:
             name = df.split('[')[0]
@@ -1627,7 +1611,7 @@ def datastructure_from_string(description: str) -> DataDict:
             if 'unit' in dd[name] and unit is not None and dd[name]['unit'] != unit:
                 raise ValueError(f'conflicting units for {name}')
 
-        dd[name] = dict()
+        dd[name] = {}
         if unit is not None:
             dd[name]['unit'] = unit
 
@@ -1643,7 +1627,7 @@ def datastructure_from_string(description: str) -> DataDict:
                 # independents may be given both implicitly and explicitly, but only
                 # when units don't collide.
                 if ax_name not in dd:
-                    dd[ax_name] = dict()
+                    dd[ax_name] = {}
                     if ax_unit is not None:
                         dd[ax_name]['unit'] = ax_unit
                 else:
@@ -1672,7 +1656,7 @@ def datasets_are_equal(a: DataDictBase, b: DataDictBase,
     :returns: ``True`` or ``False``.
     """
 
-    if not type(a) == type(b):
+    if type(a) != type(b):
         return False
 
     if not a.same_structure(a, b):
@@ -1688,8 +1672,8 @@ def datasets_are_equal(a: DataDictBase, b: DataDictBase,
                 return False
 
     # check all data fields
-    a_fields = set(dn for dn, _ in a.data_items())
-    b_fields = set(dn for dn, _ in b.data_items())
+    a_fields = {dn for dn, _ in a.data_items()}
+    b_fields = {dn for dn, _ in b.data_items()}
     if a_fields != b_fields:
         return False
 
@@ -1740,8 +1724,7 @@ def datadict_to_dataframe(data: DataDict) -> pd.DataFrame:
         if np.shape(data.data_vals(key)) != np.shape(data.data_vals(axe_ls[0])):
             dimension_check = False
 
-        if np.size(data.data_vals(key)) > max_ele:
-            max_ele = np.size(data.data_vals(key))
+        max_ele = max(max_ele, np.size(data.data_vals(key)))
 
     # if the dimension of all variables are the same, directly flat the array
     if dimension_check:

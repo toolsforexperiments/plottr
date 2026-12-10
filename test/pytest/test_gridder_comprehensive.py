@@ -8,15 +8,20 @@ import numpy as np
 import pytest
 
 from plottr.data.datadict import (
-    DataDict, MeshgridDataDict, DataDictBase,
-    datadict_to_meshgrid, meshgrid_to_datadict,
-    guess_shape_from_datadict, GriddingError,
+    DataDict,
+    GriddingError,
+    MeshgridDataDict,
+    datadict_to_meshgrid,
+    guess_shape_from_datadict,
+    meshgrid_to_datadict,
 )
-from plottr.node.tools import linearFlowchart
 from plottr.node.grid import DataGridder, GridOption
+from plottr.node.tools import linearFlowchart
 from plottr.utils.num import (
-    guess_grid_from_sweep_direction, find_direction_period,
-    _find_switches, array1d_to_meshgrid,
+    _find_switches,
+    array1d_to_meshgrid,
+    find_direction_period,
+    guess_grid_from_sweep_direction,
 )
 
 DataGridder.useUi = False
@@ -38,10 +43,10 @@ def make_griddable(shape, ndeps=1, noise=0.0):
         vals = grids[i].ravel()
         if noise > 0:
             vals = vals + np.random.randn(vals.size) * noise
-        dd[ax] = dict(values=vals, axes=[], unit='V', label=ax)
+        dd[ax] = {'values': vals, 'axes': [], 'unit': 'V', 'label': ax}
     for j in range(ndeps):
-        dd[f'dep{j}'] = dict(values=np.random.randn(int(np.prod(shape))),
-                             axes=ax_names[:], unit='A', label=f'dep{j}')
+        dd[f'dep{j}'] = {'values': np.random.randn(int(np.prod(shape))),
+                             'axes': ax_names[:], 'unit': 'A', 'label': f'dep{j}'}
     dd.validate()
     return dd
 
@@ -53,10 +58,10 @@ def make_mesh(shape, ndeps=1):
     grids = np.meshgrid(*axes_1d, indexing='ij')
     dd = MeshgridDataDict()
     for i, ax in enumerate(ax_names):
-        dd[ax] = dict(values=grids[i], axes=[], unit='V', label=ax)
+        dd[ax] = {'values': grids[i], 'axes': [], 'unit': 'V', 'label': ax}
     for j in range(ndeps):
-        dd[f'dep{j}'] = dict(values=np.random.randn(*shape),
-                             axes=ax_names[:], unit='A', label=f'dep{j}')
+        dd[f'dep{j}'] = {'values': np.random.randn(*shape),
+                             'axes': ax_names[:], 'unit': 'A', 'label': f'dep{j}'}
     dd.validate()
     return dd
 
@@ -257,8 +262,8 @@ class TestDatadictToMeshgrid:
         y = np.linspace(0, 1, 4)
         xx, yy = np.meshgrid(x, y, indexing='xy')  # xy order
         dd = DataDict(
-            x=dict(values=xx.ravel()), y=dict(values=yy.ravel()),
-            z=dict(values=(xx * yy).ravel(), axes=['x', 'y']),
+            x={'values': xx.ravel()}, y={'values': yy.ravel()},
+            z={'values': (xx * yy).ravel(), 'axes': ['x', 'y']},
         )
         dd.validate()
         mesh = datadict_to_meshgrid(dd, target_shape=(4, 5),
@@ -272,9 +277,9 @@ class TestDatadictToMeshgrid:
         y = np.linspace(0, 1, 4)
         xx, yy = np.meshgrid(x, y, indexing='ij')
         dd = DataDict(
-            x=dict(values=xx),  # already (5,4) shaped
-            y=dict(values=yy),
-            z=dict(values=xx * yy, axes=['x', 'y']),
+            x={'values': xx},  # already (5,4) shaped
+            y={'values': yy},
+            z={'values': xx * yy, 'axes': ['x', 'y']},
         )
         dd.validate()
         mesh = datadict_to_meshgrid(dd, use_existing_shape=True)
@@ -294,10 +299,10 @@ class TestDatadictToMeshgrid:
 
     def test_incompatible_axes_raises(self):
         dd = DataDict(
-            x=dict(values=np.arange(10, dtype=float)),
-            y=dict(values=np.arange(10, dtype=float), axes=['x']),
-            z=dict(values=np.arange(10, dtype=float)),
-            w=dict(values=np.arange(10, dtype=float), axes=['z']),
+            x={'values': np.arange(10, dtype=float)},
+            y={'values': np.arange(10, dtype=float), 'axes': ['x']},
+            z={'values': np.arange(10, dtype=float)},
+            w={'values': np.arange(10, dtype=float), 'axes': ['z']},
         )
         dd.validate()
         with pytest.raises(GriddingError):
@@ -314,9 +319,9 @@ class TestDatadictToMeshgrid:
         shape = (5, 4)
         grids = np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 4), indexing='ij')
         dd = DataDict(
-            x=dict(values=grids[0].ravel()[:18]),
-            y=dict(values=grids[1].ravel()[:18]),
-            z=dict(values=np.random.randn(18), axes=['x', 'y']),
+            x={'values': grids[0].ravel()[:18]},
+            y={'values': grids[1].ravel()[:18]},
+            z={'values': np.random.randn(18), 'axes': ['x', 'y']},
         )
         dd.validate()
         mesh = datadict_to_meshgrid(dd, target_shape=shape)
@@ -375,8 +380,8 @@ class TestDataGridderNode:
         dd = make_griddable((5, 4))
         fc = linearFlowchart(('g', DataGridder))
         fc.setInput(dataIn=dd)
-        fc.nodes()['g'].grid = GridOption.specifyShape, dict(
-            shape=(5, 4), order=['ax0', 'ax1'])
+        fc.nodes()['g'].grid = GridOption.specifyShape, {
+            'shape': (5, 4), 'order': ['ax0', 'ax1']}
         out = fc.outputValues()['dataOut']
         assert isinstance(out, MeshgridDataDict)
         assert out.shape() == (5, 4)
@@ -413,7 +418,7 @@ class TestDataGridderNode:
         mesh = make_mesh((5, 4))
         fc = linearFlowchart(('g', DataGridder))
         fc.setInput(dataIn=mesh)
-        fc.nodes()['g'].grid = GridOption.specifyShape, dict(shape=(5, 4))
+        fc.nodes()['g'].grid = GridOption.specifyShape, {'shape': (5, 4)}
         out = fc.outputValues()['dataOut']
         # Should pass through with warning
         assert isinstance(out, MeshgridDataDict)
@@ -431,9 +436,9 @@ class TestDataGridderNode:
     def test_gridding_error_falls_back(self, qtbot):
         """Data that can't be gridded should fall back to noGrid."""
         dd = DataDict(
-            x=dict(values=np.array([1.0, 1.0, 2.0, 2.0, 3.0])),
-            y=dict(values=np.array([1.0, 2.0, 1.0, 2.0, 1.0])),
-            z=dict(values=np.random.randn(5), axes=['x', 'y']),
+            x={'values': np.array([1.0, 1.0, 2.0, 2.0, 3.0])},
+            y={'values': np.array([1.0, 2.0, 1.0, 2.0, 1.0])},
+            z={'values': np.random.randn(5), 'axes': ['x', 'y']},
         )
         dd.validate()
         fc = linearFlowchart(('g', DataGridder))

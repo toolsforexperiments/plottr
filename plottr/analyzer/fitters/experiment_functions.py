@@ -1,7 +1,8 @@
-from typing import Tuple, Any, Union, Dict
+from typing import Any
 
 import numpy as np
-from plottr.analyzer.fitters.fitter_base  import Fit
+
+from plottr.analyzer.fitters.fitter_base import Fit
 
 
 class T1_Decay(Fit):
@@ -10,9 +11,9 @@ class T1_Decay(Fit):
         """ amp * exp(-1.0 * x / tau)"""
         return amp * np.exp(-1.0 * coordinates / tau)
     @staticmethod
-    def guess(coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
-              data: np.ndarray) -> Dict[str, Any]:
-        return dict(amp=1, tau=2)
+    def guess(coordinates: tuple[np.ndarray, ...] | np.ndarray,
+              data: np.ndarray) -> dict[str, Any]:
+        return {"amp": 1, "tau": 2}
 
 
 class T2_Ramsey(Fit):
@@ -23,6 +24,6 @@ class T2_Ramsey(Fit):
                np.sin(2 * np.pi * freq * coordinates + phase)
 
     @staticmethod
-    def guess(coordinates: Union[Tuple[np.ndarray, ...], np.ndarray],
-              data: np.ndarray) -> Dict[str, Any]:
-        return dict(amp=1, tau=2, freq=3, phase=4)
+    def guess(coordinates: tuple[np.ndarray, ...] | np.ndarray,
+              data: np.ndarray) -> dict[str, Any]:
+        return {"amp": 1, "tau": 2, "freq": 3, "phase": 4}

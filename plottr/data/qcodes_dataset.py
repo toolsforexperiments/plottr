@@ -3,23 +3,28 @@ qcodes_dataset.py
 
 Dealing with qcodes dataset (the database) data in plottr.
 """
+import logging
 import os
-import sys
 from contextlib import closing
 from datetime import datetime
 from itertools import chain
 from operator import attrgetter
-from typing import Dict, List, Set, Union, TYPE_CHECKING, Any, Tuple, Optional, cast, TypedDict
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    TypedDict,
+    cast,
+)
 
 import pandas as pd
-
 from qcodes.dataset import experiments, initialise_or_create_database_at, load_by_id
+
 # Not part of the public qcodes.dataset API, so imported from the submodules.
 from qcodes.dataset.sqlite.database import conn_from_dbpath_or_conn
 from qcodes.dataset.sqlite.queries import get_last_run
 
-from .datadict import DataDictBase, DataDict, combine_datadicts
 from ..node.node import Node, updateOption
+from .datadict import DataDict, DataDictBase, combine_datadicts
 
 __author__ = 'Wolfgang Pfaff'
 __license__ = 'MIT'
@@ -28,17 +33,17 @@ if TYPE_CHECKING:
     from qcodes.dataset import DataSetProtocol, ParamSpec
 
 
-def _get_names_of_standalone_parameters(paramspecs: List['ParamSpec']
-                                        ) -> Set[str]:
-    all_independents = set(spec.name
+def _get_names_of_standalone_parameters(paramspecs: list['ParamSpec']
+                                        ) -> set[str]:
+    all_independents = {spec.name
                            for spec in paramspecs
-                           if len(spec.depends_on_) == 0)
-    used_independents = set(d for spec in paramspecs for d in spec.depends_on_)
+                           if len(spec.depends_on_) == 0}
+    used_independents = {d for spec in paramspecs for d in spec.depends_on_}
     standalones = all_independents.difference(used_independents)
     return standalones
 
 
-def _split_timestamp(ts: Optional[str]) -> Tuple[str, str]:
+def _split_timestamp(ts: str | None) -> tuple[str, str]:
     """Split a qcodes timestamp string into (date, time) components.
 
     Uses datetime parsing instead of string slicing for robustness. This
@@ -69,14 +74,14 @@ def _split_timestamp(ts: Optional[str]) -> Tuple[str, str]:
 class IndependentParameterDict(TypedDict):
     unit: str
     label: str
-    values: List[Any]
+    values: list[Any]
 
 
 class DependentParameterDict(IndependentParameterDict):
-    axes: List[str]
+    axes: list[str]
 
 
-DataSetStructureDict = Dict[str, Union[IndependentParameterDict, DependentParameterDict]]
+DataSetStructureDict = dict[str, IndependentParameterDict | DependentParameterDict]
 
 
 class DataSetInfoDict(TypedDict):
@@ -87,7 +92,7 @@ class DataSetInfoDict(TypedDict):
     completed_time: str
     started_date: str
     started_time: str
-    structure: Optional[DataSetStructureDict]
+    structure: DataSetStructureDict | None
     records: int
     guid: str
     inspectr_tag: str
@@ -155,7 +160,7 @@ def get_ds_info(ds: 'DataSetProtocol', get_structure: bool = True) -> DataSetInf
     started_date, started_time = _split_timestamp(_start_ts)
 
     if get_structure:
-        structure: Optional[DataSetStructureDict] = get_ds_structure(ds)
+        structure: DataSetStructureDict | None = get_ds_structure(ds)
     else:
         structure = None
 
@@ -185,14 +190,12 @@ def load_dataset_from(path: str, run_id: int, read_only: bool = True) -> 'DataSe
     qcodes config of the current python process is changed to ``path``.
     """
     initialise_or_create_database_at(path)
-    if sys.version_info >= (3, 11):
-        return load_by_id(run_id=run_id, read_only=read_only)
-    return load_by_id(run_id=run_id)
+    return load_by_id(run_id=run_id, read_only=read_only)
 
 
 def get_runs_from_db(path: str, start: int = 0,
-                     stop: Union[None, int] = None,
-                     get_structure: bool = False) -> Dict[int, DataSetInfoDict]:
+                     stop: None | int = None,
+                     get_structure: bool = False) -> dict[int, DataSetInfoDict]:
     """
     Get a db ``overview`` dictionary from the db located in ``path``. The
     ``overview`` dictionary maps ``DataSet.run_id``s to dataset information as
@@ -205,10 +208,7 @@ def get_runs_from_db(path: str, start: int = 0,
     in the return dict.
     """
     initialise_or_create_database_at(path)
-    if sys.version_info >= (3, 11):
-        conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path, read_only=True)
-    else:
-        conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path)
+    conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path, read_only=True)
     with closing(conn) as conn_:
         exps = experiments(conn=conn_)
 
@@ -257,8 +257,8 @@ def _ds_to_info_dict(ds: 'DataSetProtocol') -> DataSetInfoDict:
 
 def get_runs_from_db_fast(path: str,
                           start_run_id: int = 1,
-                          progress_callback: Optional[Any] = None,
-                          ) -> Dict[int, DataSetInfoDict]:
+                          progress_callback: Any | None = None,
+                          ) -> dict[int, DataSetInfoDict]:
     """Fast alternative to ``get_runs_from_db`` that avoids the expensive
     ``experiments()`` + ``data_sets()`` enumeration.
 
@@ -271,12 +271,9 @@ def get_runs_from_db_fast(path: str,
     :param progress_callback: optional callable(current, total) for progress.
     :returns: dictionary mapping run_id to dataset info.
     """
-    if sys.version_info >= (3, 11):
-        conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path, read_only=True)
-    else:
-        conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path)
+    conn = conn_from_dbpath_or_conn(conn=None, path_to_db=path, read_only=True)
 
-    overview: Dict[int, DataSetInfoDict] = {}
+    overview: dict[int, DataSetInfoDict] = {}
     with closing(conn) as conn_:
         last = get_last_run(conn_)
         if last is None:
@@ -308,7 +305,9 @@ def get_runs_from_db_fast(path: str,
                 ds = load_by_id(run_id, conn=conn_)
                 overview[run_id] = _ds_to_info_dict(ds)
             except Exception:
-                pass  # skip missing/corrupt runs
+                logging.getLogger(__name__).warning(
+                    "Skipping missing or corrupt run %s", run_id, exc_info=True
+                )
 
             if use_tqdm and pbar is not None:
                 pbar.update(1)
@@ -324,7 +323,7 @@ def get_runs_from_db_fast(path: str,
 
 # Extracting data
 
-def ds_to_datadicts(ds: 'DataSetProtocol') -> Dict[str, DataDict]:
+def ds_to_datadicts(ds: 'DataSetProtocol') -> dict[str, DataDict]:
     """
     Make DataDicts from a qcodes DataSet.
 
@@ -339,7 +338,7 @@ def ds_to_datadicts(ds: 'DataSetProtocol') -> Dict[str, DataDict]:
               key: name of the dependent
               value: DataDict containing that dependent and its axes.
     """
-    ret: Dict[str, DataDict] = {}
+    ret: dict[str, DataDict] = {}
     has_cache = hasattr(ds, 'cache')
     if has_cache:
         pdata = ds.cache.data()
@@ -357,13 +356,13 @@ def ds_to_datadicts(ds: 'DataSetProtocol') -> Dict[str, DataDict]:
         # Skip if any required axis values are also missing
         if any(ax not in pdata[p] for ax in axes):
             continue
-        data: Dict[str, Any] = {}
-        data[p] = dict(unit=spec.unit, label=spec.label, axes=axes,
-                       values=pdata[p][p])
+        data: dict[str, Any] = {}
+        data[p] = {'unit': spec.unit, 'label': spec.label, 'axes': axes,
+                       'values': pdata[p][p]}
         for ax in axes:
             axspec = ds.paramspecs[ax]
-            data[ax] = dict(unit=axspec.unit, label=axspec.label,
-                            values=pdata[p][ax])
+            data[ax] = {'unit': axspec.unit, 'label': axspec.label,
+                            'values': pdata[p][ax]}
         ret[p] = DataDict(**data)
         ret[p].validate()
 
@@ -384,31 +383,31 @@ class QCodesDSLoader(Node):
     useUi = False
 
     def __init__(self, *arg: Any, **kw: Any):
-        self._pathAndId: Tuple[Optional[str], Optional[int]] = (None, None)
+        self._pathAndId: tuple[str | None, int | None] = (None, None)
         self.nLoadedRecords = 0
-        self._dataset: Optional[DataSetProtocol] = None
+        self._dataset: DataSetProtocol | None = None
 
         super().__init__(*arg, **kw)
 
     ### Properties
 
     @property
-    def pathAndId(self) -> Tuple[Optional[str], Optional[int]]:
+    def pathAndId(self) -> tuple[str | None, int | None]:
         return self._pathAndId
 
     @pathAndId.setter
     @updateOption('pathAndId')
-    def pathAndId(self, val: Tuple[Optional[str], Optional[int]]) -> None:
+    def pathAndId(self, val: tuple[str | None, int | None]) -> None:
         if val != self.pathAndId:
             self._pathAndId = val
             self.nLoadedRecords = 0
             self._dataset = None
 
-    def process(self, dataIn: Optional[DataDictBase] = None) -> Optional[Dict[str, Any]]:
+    def process(self, dataIn: DataDictBase | None = None) -> dict[str, Any] | None:
         if dataIn is not None:
             raise RuntimeError("QCodesDSLoader.process does not take a dataIn argument")
         if None not in self._pathAndId:
-            path, runId = cast(Tuple[str, int], self._pathAndId)
+            path, runId = cast(tuple[str, int], self._pathAndId)
 
             if self._dataset is None:
                 self._dataset = load_dataset_from(path, runId, read_only=True)
@@ -452,6 +451,6 @@ DB-File [ID]: {path} [{runId}]"""
 
                 self.nLoadedRecords = self._dataset.number_of_results
 
-                return dict(dataOut=data)
+                return {'dataOut': data}
 
         return None

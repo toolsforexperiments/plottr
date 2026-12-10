@@ -6,13 +6,14 @@ functions with name `generate_[...]` return generators that can be
 used to produce data line by line.
 functions with name `get_[...]` return valid DataDict objects.
 """
-from typing import Iterable, Dict
+from collections.abc import Iterable
+
 import numpy as np
 
 from plottr.data.datadict import DataDict
 
 
-def generate_2d_scalar_simple(nx: int, ny: int, ndeps: int = 1) -> Iterable[Dict[str, float]]:
+def generate_2d_scalar_simple(nx: int, ny: int, ndeps: int = 1) -> Iterable[dict[str, float]]:
     """
     Generate 2d example data, with axes x, y.
 
@@ -34,7 +35,7 @@ def generate_2d_scalar_simple(nx: int, ny: int, ndeps: int = 1) -> Iterable[Dict
     xx, yy = np.meshgrid(x, y, indexing='ij')
 
     for x, y in zip(xx.reshape(-1), yy.reshape(-1)):
-        ret = dict(x=float(x), y=float(y))
+        ret = {'x': float(x), 'y': float(y)}
         for n in range(ndeps):
             ret[f'z_{n}'] = float(x * y * n)
         yield ret
@@ -48,11 +49,11 @@ def get_1d_scalar_cos_data(nx: int = 10, ndata: int = 1) -> DataDict:
     """
     x = np.linspace(0, 10, nx)
     d = DataDict(
-        x=dict(values=x, unit='A')
+        x={'values': x, 'unit': 'A'}
     )
     for n in range(ndata):
         dd = np.cos((n+1)*x) + (-0.1 + 0.2 * np.random.rand(x.size))
-        d[f"data_{n+1}"] = dict(values=dd, axes=['x',], unit='a.u.')
+        d[f"data_{n+1}"] = {'values': dd, 'axes': ['x',], 'unit': 'a.u.'}
 
     d.validate()
     return d
@@ -70,12 +71,12 @@ def get_2d_scalar_cos_data(nx: int = 10, ny: int = 10, ndata: int = 1) -> DataDi
     xx, yy = np.meshgrid(x, y, indexing='ij')
 
     d = DataDict(
-        x=dict(values=xx.reshape(-1), unit='A'),
-        y=dict(values=yy.reshape(-1), unit='B'),
+        x={'values': xx.reshape(-1), 'unit': 'A'},
+        y={'values': yy.reshape(-1), 'unit': 'B'},
     )
     for n in range(ndata):
         dd = np.cos((n+1)*xx) + (-0.1 + 0.2 * np.random.rand(*yy.shape))
-        d[f"data_{n+1}"] = dict(values=dd.reshape(-1), axes=['x', 'y'])
+        d[f"data_{n+1}"] = {'values': dd.reshape(-1), 'axes': ['x', 'y']}
 
     d.validate()
     return d
@@ -103,9 +104,9 @@ def one_2d_set(nx: int = 10, ny: int = 10) -> DataDict:
     dd = np.cos(xx) + (-0.05 + 0.1 * np.random.rand(*yy.shape))
 
     d = DataDict(
-        x=dict(values=xx.reshape(-1)),
-        y=dict(values=yy.reshape(-1)),
-        cos_data=dict(values=dd.reshape(-1), axes=['x', 'y']),
+        x={'values': xx.reshape(-1)},
+        y={'values': yy.reshape(-1)},
+        cos_data={'values': dd.reshape(-1), 'axes': ['x', 'y']},
     )
     d.validate()
     return d
@@ -120,10 +121,10 @@ def two_compatible_noisy_2d_sets(nx: int =10, ny: int = 10) -> DataDict:
     dd2 = np.sin(xx) + (-0.5 + 1 * np.random.rand(*yy.shape))
 
     d = DataDict(
-        x=dict(values=xx.reshape(-1)),
-        y=dict(values=yy.reshape(-1)),
-        cos_data=dict(values=dd.reshape(-1), axes=['x', 'y']),
-        sin_data=dict(values=dd2.reshape(-1), axes=['x', 'y']),
+        x={'values': xx.reshape(-1)},
+        y={'values': yy.reshape(-1)},
+        cos_data={'values': dd.reshape(-1), 'axes': ['x', 'y']},
+        sin_data={'values': dd2.reshape(-1), 'axes': ['x', 'y']},
     )
     d.validate()
     return d
@@ -141,13 +142,13 @@ def three_compatible_3d_sets(nx: int = 3, ny: int = 3,
         *zz.shape)
 
     d = DataDict(
-        x=dict(values=xx.reshape(-1), unit='mA'),
-        y=dict(values=yy.reshape(-1), unit='uC'),
-        z=dict(values=zz.reshape(-1), unit='nF'),
-        data=dict(values=dd.reshape(-1), axes=['x', 'y', 'z'], unit='kW'),
-        more_data=dict(values=dd2.reshape(-1), axes=['x', 'y', 'z'], unit='MV'),
-        different_data=dict(values=dd3.reshape(-1), axes=['x', 'y', 'z'],
-                            unit='TS')
+        x={'values': xx.reshape(-1), 'unit': 'mA'},
+        y={'values': yy.reshape(-1), 'unit': 'uC'},
+        z={'values': zz.reshape(-1), 'unit': 'nF'},
+        data={'values': dd.reshape(-1), 'axes': ['x', 'y', 'z'], 'unit': 'kW'},
+        more_data={'values': dd2.reshape(-1), 'axes': ['x', 'y', 'z'], 'unit': 'MV'},
+        different_data={'values': dd3.reshape(-1), 'axes': ['x', 'y', 'z'],
+                            'unit': 'TS'}
     )
     d.validate()
     return d
@@ -165,15 +166,15 @@ def three_incompatible_3d_sets(nx: int = 3, ny: int = 3,
         *zz.shape)
 
     d = DataDict(
-        x=dict(values=xx.reshape(-1), unit='mA'),
-        y=dict(values=yy.reshape(-1), unit='uC'),
-        z=dict(values=zz.reshape(-1), unit='nF'),
-        data=dict(values=dd.reshape(-1),
-                  axes=['x', 'y', 'z'], unit='kW'),
-        more_data=dict(values=dd2.reshape(-1),
-                       axes=['y', 'x', 'z'], unit='MV'),
-        different_data=dict(values=dd3.reshape(-1),
-                            axes=['z', 'y', 'x'], unit='TS'),
+        x={'values': xx.reshape(-1), 'unit': 'mA'},
+        y={'values': yy.reshape(-1), 'unit': 'uC'},
+        z={'values': zz.reshape(-1), 'unit': 'nF'},
+        data={'values': dd.reshape(-1),
+                  'axes': ['x', 'y', 'z'], 'unit': 'kW'},
+        more_data={'values': dd2.reshape(-1),
+                       'axes': ['y', 'x', 'z'], 'unit': 'MV'},
+        different_data={'values': dd3.reshape(-1),
+                            'axes': ['z', 'y', 'x'], 'unit': 'TS'},
     )
     d.validate()
     return d

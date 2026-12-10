@@ -2,7 +2,6 @@
 
 tools for working with flowcharts and nodes.
 """
-from typing import Type, Tuple
 
 from plottr import Flowchart
 from plottr.node import Node
@@ -18,15 +17,15 @@ def flowchart() -> Flowchart:
              ``dataOut``.
     """
     fc = Flowchart(
-        terminals=dict(
-            dataIn=dict(io='in'),
-            dataOut=dict(io='out'),
-        )
+        terminals={
+            'dataIn': {'io': 'in'},
+            'dataOut': {'io': 'out'},
+        }
     )
     return fc
 
 
-def linearFlowchart(*nodes: Tuple[str, Type[Node]]) \
+def linearFlowchart(*nodes: tuple[str, type[Node]]) \
         -> Flowchart:
     """Create a flowchart with linearly connected nodes
 
