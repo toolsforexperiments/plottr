@@ -20,17 +20,15 @@ Plottr is installable from pypi with `pip install plottr`
 
 ### Qt bindings
 
-Plottr is a Qt application. At runtime it talks to Qt through
-[`qtpy`](https://github.com/spyder-ide/qtpy), so it works with any of the
-supported Qt bindings, but **you must install one yourself** -- none is pulled
-in automatically. Pick exactly one of:
+Plottr is a Qt 6 application. It works with either
+[PySide6](https://doc.qt.io/qtforpython-6/) or
+[PyQt6](https://www.riverbankcomputing.com/software/pyqt/), but **you must
+install one yourself** -- none is pulled in automatically. Pick one of:
 
-| Binding   | pip extra                  | Notes                              |
-|-----------|----------------------------|------------------------------------|
+| Binding   | pip extra                     | Notes                              |
+|-----------|-------------------------------|------------------------------------|
 | PySide6   | `pip install plottr[pyside6]` | **Recommended** (and what testing/type-checking use by default) |
-| PyQt5     | `pip install plottr[pyqt5]`   |                                    |
 | PyQt6     | `pip install plottr[pyqt6]`   |                                    |
-| PySide2   | `pip install plottr[pyside2]` | Older Qt5 binding                  |
 
 For example, the recommended install is:
 
@@ -38,13 +36,17 @@ For example, the recommended install is:
 pip install plottr[pyside6]
 ```
 
-If you have **more than one** binding installed, select which one plottr (via
-`qtpy`) should use by setting the `QT_API` environment variable before starting,
-e.g. `QT_API=pyside6` (other valid values: `pyqt5`, `pyqt6`, `pyside2`).
+Qt 5 bindings (PyQt5, PySide2) are no longer supported.
 
-If you installed `pyqt` from `(Ana)Conda` you should **not** use any of the pip
-extras above; instead do `pip install plottr` (Qt comes from conda) or install
-plottr from conda-forge:
+If both bindings are installed, plottr uses the one that is already imported
+(for example by the application plottr is embedded in), otherwise the one
+selected by the `QT_API` environment variable (`pyside6` or `pyqt6`), and
+otherwise PySide6. Mixing two Qt bindings in one process does not work, so if
+IPython or matplotlib picked a different binding than plottr, set `QT_API`
+before starting.
+
+If you installed PySide6 or PyQt6 with conda, don't use the pip extras above;
+instead do `pip install plottr`, or install plottr from conda-forge:
 
 ```
 conda config --add channels conda-forge
@@ -53,7 +55,7 @@ conda install plottr
 ```
 
 To install from source: clone the repo, and install using
-`pip install -e .[pyside6]` (or another binding extra of your choice).
+`pip install -e .[pyside6]` (or `.[pyqt6]`).
 
 ### Development checks
 
@@ -112,8 +114,8 @@ You might want to install freshly if you still use the old version.
 * python >= 3.12
 * the usual: numpy, mpl, ...
 * pandas >= 2.2.2
-* pyqtgraph >= 0.13.3
-* one Qt binding (PySide6 recommended; see [Installation](#installation))
+* pyqtgraph >= 0.13.4
+* one Qt binding: PySide6 >= 6.10.1 (recommended) or PyQt6 >= 6.7; see [Installation](#installation)
 
 # Recent changes:
 
