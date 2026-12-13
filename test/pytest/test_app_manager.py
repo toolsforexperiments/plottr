@@ -22,17 +22,12 @@ MODULE = 'plottr.apps.autoplot'
 FUNC = 'autoplotDDH5App'
 
 
-@pytest.mark.parametrize(
-    ("pyside6", "pyqt6"), [(False, False), (True, False), (False, True)]
-)
 @pytest.mark.parametrize("stopped", [False, True])
 def test_process_monitor_enum_compatibility(
     monkeypatch: pytest.MonkeyPatch,
-    pyside6: bool,
-    pyqt6: bool,
     stopped: bool,
 ) -> None:
-    """Detect stopped processes with Qt5 aliases and either Qt6 binding."""
+    """Detect stopped processes through the fully qualified Qt6 enum."""
     monitor = appmanager.ProcessMonitor()
     not_running = object()
     process = Mock(spec=appmanager.QtCore.QProcess)
@@ -41,12 +36,9 @@ def test_process_monitor_enum_compatibility(
     terminated: list[int] = []
     monitor.processTerminated.connect(terminated.append)
 
-    process_class = (
-        SimpleNamespace(ProcessState=SimpleNamespace(NotRunning=not_running))
-        if pyside6 or pyqt6 else SimpleNamespace(NotRunning=not_running)
+    process_class = SimpleNamespace(
+        ProcessState=SimpleNamespace(NotRunning=not_running)
     )
-    monkeypatch.setattr(appmanager, "PYSIDE6", pyside6)
-    monkeypatch.setattr(appmanager, "PYQT6", pyqt6)
     monkeypatch.setattr(appmanager, "QtCore", SimpleNamespace(QProcess=process_class))
 
     def finish_iteration(_delay: float) -> None:

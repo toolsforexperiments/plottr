@@ -5,7 +5,7 @@ UI elements for inspecting data structure and content.
 
 from typing import Any
 
-from .. import PYSIDE6, QtWidgets, Signal, Slot
+from .. import QtWidgets, Signal, Slot
 from ..data.datadict import DataDictBase
 
 
@@ -28,10 +28,7 @@ class DataSelectionWidget(QtWidgets.QTreeWidget):
         self._readonly = readonly
         self._batchUpdate = False
 
-        if PYSIDE6:
-            self.setSelectionMode(self.SelectionMode.MultiSelection)
-        else:
-            self.setSelectionMode(self.MultiSelection)
+        self.setSelectionMode(self.SelectionMode.MultiSelection)
         self.itemSelectionChanged.connect(self.emitSelection)
 
     def _ndims(self, name: str) -> int:

@@ -5,7 +5,6 @@ Script obtained from: https://doc-snapshots.qt.io/qtforpython-dev/examples/examp
 from pathlib import Path
 from typing import Any, Optional
 
-from .. import API_NAME as __binding__
 from .. import QtCore, QtWidgets
 
 QAbstractItemModel = QtCore.QAbstractItemModel
@@ -161,14 +160,14 @@ class JsonModel(QAbstractItemModel):
 
         item = index.internalPointer()
 
-        if role == Qt.DisplayRole:
+        if role == Qt.ItemDataRole.DisplayRole:
             if index.column() == 0:
                 return item.key
 
             if index.column() == 1:
                 return item.value
 
-        elif role == Qt.EditRole and index.column() == 1:
+        elif role == Qt.ItemDataRole.EditRole and index.column() == 1:
             return item.value
 
     def setData(self, index: QModelIndex, value: Any, role: Qt.ItemDataRole) -> bool:  #type: ignore[override]
@@ -182,15 +181,10 @@ class JsonModel(QAbstractItemModel):
             role (Qt.ItemDataRole)
 
         """
-        if role == Qt.EditRole and index.column() == 1:
+        if role == Qt.ItemDataRole.EditRole and index.column() == 1:
             item = index.internalPointer()
             item.value = str(value)
-
-            if __binding__ in ("PySide", "PyQt5"):
-                self.dataChanged.emit(index, index)
-            else:
-                self.dataChanged.emit(index, index, [Qt.EditRole])
-
+            self.dataChanged.emit(index, index, [Qt.ItemDataRole.EditRole])
             return True
 
         return False
@@ -203,10 +197,10 @@ class JsonModel(QAbstractItemModel):
         For the JsonModel, it returns only data for columns (orientation = Horizontal)
 
         """
-        if role != Qt.DisplayRole:
+        if role != Qt.ItemDataRole.DisplayRole:
             return None
 
-        if orientation == Qt.Horizontal:
+        if orientation == Qt.Orientation.Horizontal:
             return self._headers[section]
 
         return None
@@ -275,7 +269,7 @@ class JsonModel(QAbstractItemModel):
         flags = super().flags(index)
 
         if index.column() == 1:
-            return Qt.ItemIsEditable | flags
+            return Qt.ItemFlag.ItemIsEditable | flags
         else:
             return flags
 

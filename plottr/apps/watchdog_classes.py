@@ -4,7 +4,7 @@ from pathlib import Path
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from plottr import QtCore, Signal
+from plottr import QtCore, Signal, SignalInstance
 
 logger = getLogger(__name__)
 
@@ -26,11 +26,11 @@ class QtHandler(FileSystemEventHandler):
 
     """
 
-    def __init__(self, closed_signal: Signal,
-                 deleted_signal: Signal,
-                 moved_signal: Signal,
-                 created_signal: Signal,
-                 modified_signal: Signal):
+    def __init__(self, closed_signal: SignalInstance,
+                 deleted_signal: SignalInstance,
+                 moved_signal: SignalInstance,
+                 created_signal: SignalInstance,
+                 modified_signal: SignalInstance):
         super().__init__()
         self.closed_signal = closed_signal
         self.deleted_signal = deleted_signal
@@ -89,11 +89,11 @@ class WatcherClient(QtCore.QObject):
         super().__init__()
         self.directory = directory
         self.observer = Observer()
-        self.handler = QtHandler(closed_signal=self.closed,  # type: ignore[arg-type]
-                                 deleted_signal=self.deleted,  # type: ignore[arg-type]
-                                 moved_signal=self.moved,  # type: ignore[arg-type]
-                                 created_signal=self.created,  # type: ignore[arg-type]
-                                 modified_signal=self.modified)  # type: ignore[arg-type]
+        self.handler = QtHandler(closed_signal=self.closed,
+                                 deleted_signal=self.deleted,
+                                 moved_signal=self.moved,
+                                 created_signal=self.created,
+                                 modified_signal=self.modified)
 
     def run(self) -> None:
         logger.info('starting the watcher')
