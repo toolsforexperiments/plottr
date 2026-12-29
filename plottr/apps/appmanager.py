@@ -22,8 +22,6 @@ from typing import Any
 import zmq
 
 from plottr import (
-    PYQT6,
-    PYSIDE6,
     Flowchart,
     QtCore,
     QtGui,
@@ -280,11 +278,7 @@ class ProcessMonitor(QtCore.QObject):
             processesCopy = self.processes.copy()
             for Id, p in processesCopy.items():
                 state = p.state()
-                if PYSIDE6 or PYQT6:
-                    not_running = QtCore.QProcess.ProcessState.NotRunning
-                else:
-                    not_running = QtCore.QProcess.NotRunning
-                if state == not_running:
+                if state == QtCore.QProcess.ProcessState.NotRunning:
                     del self.processes[Id]
                     self.processTerminated.emit(Id)
                 else:
