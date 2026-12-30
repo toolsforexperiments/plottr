@@ -1,6 +1,7 @@
 """Convenience tools for generating ``pyqtgraph`` plots that can
 be used in plottr's automatic plotting framework."""
 import logging
+import math
 
 import numpy as np
 import pyqtgraph as pg
@@ -102,6 +103,14 @@ class PlotWithColorbar(PlotBase):
         self.scatterZVals = None
         self.plot.clear()
 
+    def _setColorbarLevels(self, z: np.ndarray) -> None:
+        low, high = float(z.min()), float(z.max())
+        # PyQtGraph also uses rounding as the minimum interactive span.
+        # Allow fine adjustments without stepping below float precision.
+        magnitude = max(abs(low), abs(high))
+        self.colorbar.rounding = max((high - low) * 1e-6, math.ulp(magnitude or 1.0))
+        self.colorbar.setLevels((low, high))
+
     def setImage(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> None:
         """Set data to be plotted as image.
 
@@ -134,8 +143,7 @@ class PlotWithColorbar(PlotBase):
         self.img.setRect(QtCore.QRectF(x.min(), y.min(), x.max() - x.min(), y.max() - y.min()))
 
         self.colorbar.setImageItem(self.img)
-        self.colorbar.rounding = (z.max() - z.min()) * 1e-2
-        self.colorbar.setLevels((z.min(), z.max()))
+        self._setColorbarLevels(z)
 
     def setScatter2d(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> None:
         """Set data to be plotted as image.
@@ -155,8 +163,7 @@ class PlotWithColorbar(PlotBase):
         self.plot.addItem(self.scatter)
         self.scatterZVals = z.flatten()
 
-        self.colorbar.setLevels((z.min(), z.max()))
-        self.colorbar.rounding = (z.max() - z.min()) * 1e-2
+        self._setColorbarLevels(z)
         self._colorScatterPoints(self.colorbar)
 
     # TODO: this seems crazy slow.
