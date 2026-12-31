@@ -1,6 +1,7 @@
 """Convenience tools for generating ``pyqtgraph`` plots that can
 be used in plottr's automatic plotting framework."""
 import logging
+import math
 
 import numpy as np
 import pyqtgraph as pg
@@ -102,6 +103,16 @@ class PlotWithColorbar(PlotBase):
         self.scatterZVals = None
         self.plot.clear()
 
+    def _set_colorbar_levels(self, z: np.ndarray) -> None:
+        # Python integers preserve adjacent values above 2**53 and allow
+        # the span to exceed the signed range of the array dtype.
+        low, high = z.min().item(), z.max().item()
+        # PyQtGraph also uses rounding as the minimum interactive span.
+        # Allow fine adjustments without stepping below float precision.
+        magnitude = max(abs(low), abs(high))
+        self.colorbar.rounding = max((high - low) * 1e-6, math.ulp(magnitude or 1.0))
+        self.colorbar.setLevels((low, high))
+
     def setImage(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> None:
         """Set data to be plotted as image.
 
@@ -134,8 +145,7 @@ class PlotWithColorbar(PlotBase):
         self.img.setRect(QtCore.QRectF(x.min(), y.min(), x.max() - x.min(), y.max() - y.min()))
 
         self.colorbar.setImageItem(self.img)
-        self.colorbar.rounding = (z.max() - z.min()) * 1e-2
-        self.colorbar.setLevels((z.min(), z.max()))
+        self._set_colorbar_levels(z)
 
     def setScatter2d(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> None:
         """Set data to be plotted as image.
@@ -155,8 +165,7 @@ class PlotWithColorbar(PlotBase):
         self.plot.addItem(self.scatter)
         self.scatterZVals = z.flatten()
 
-        self.colorbar.setLevels((z.min(), z.max()))
-        self.colorbar.rounding = (z.max() - z.min()) * 1e-2
+        self._set_colorbar_levels(z)
         self._colorScatterPoints(self.colorbar)
 
     # TODO: this seems crazy slow.
@@ -169,6 +178,9 @@ class PlotWithColorbar(PlotBase):
     def _normalizeColors(self, z: np.ndarray, levels: tuple[float, float]) -> np.ndarray:
         scale = levels[1] - levels[0]
         if scale > 0:
+            # A full signed range can overflow during array subtraction.
+            if np.issubdtype(z.dtype, np.signedinteger) and scale > np.iinfo(z.dtype).max:
+                z = z.astype(float)
             return (z - levels[0]) / scale
         else:
             return np.ones(z.size) * 0.5
